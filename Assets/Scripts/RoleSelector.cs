@@ -49,10 +49,6 @@ public class RoleSelector : MonoBehaviour
         m_StudentButton.gameObject.SetActive(false);
         m_ServerAddressText.gameObject.SetActive(true);
         
-        // Activate only native controller visuals for teacher
-        if (m_LeftControllerVisual != null) m_LeftControllerVisual.SetActive(true);
-        if (m_RightControllerVisual != null) m_RightControllerVisual.SetActive(true);
-
         m_DataSync.SetTeacher();
 
         var server = gameObject.AddComponent<ServerBehaviour>();

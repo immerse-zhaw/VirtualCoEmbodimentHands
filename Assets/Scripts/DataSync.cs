@@ -1,17 +1,19 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
-using Unity.Collections;
 using UnityEngine.UI;
 using Unity.Networking.Transport;
 using UnityEngine.XR;
 
 public class DataSync : MonoBehaviour
 {
-
-    [SerializeField] Transform m_LeftControllerTransform;
-    [SerializeField] Transform m_RightControllerTransform;
-    [SerializeField] Transform m_ForeignLeftController;
-    [SerializeField] Transform m_ForeignRightController;
+    // Replace InputActions with direct Transform references to XR controllers
+    [SerializeField] Transform m_XRLeftController;  // Assign the actual left controller from XR Rig
+    [SerializeField] Transform m_XRRightController; // Assign the actual right controller from XR Rig
+    
+    // Direct hand control transforms
+    [SerializeField] Transform m_LeftHandTransform;    // The actual hand visuals that move
+    [SerializeField] Transform m_RightHandTransform;   // The actual hand visuals that move
+    [SerializeField] Transform m_ForeignLeftController;   // Shows remote user's controllers (teacher sees student, student sees teacher)
+    [SerializeField] Transform m_ForeignRightController;  // Shows remote user's controllers
     [SerializeField] Slider m_RatioSlider;
 
     struct ControllerData
@@ -27,35 +29,20 @@ public class DataSync : MonoBehaviour
 
     bool m_IsTeacher = false;
 
-    // Controller input actions
-    private InputAction m_LeftControllerPosition;
-    private InputAction m_LeftControllerRotation;
-    private InputAction m_RightControllerPosition;
-    private InputAction m_RightControllerRotation;
-
-    void Awake()
-    {
-        // Initialize input actions for VR controllers
-        m_LeftControllerPosition = new InputAction(binding: "<XRController>{LeftHand}/devicePosition");
-        m_LeftControllerRotation = new InputAction(binding: "<XRController>{LeftHand}/deviceRotation");
-        m_RightControllerPosition = new InputAction(binding: "<XRController>{RightHand}/devicePosition");
-        m_RightControllerRotation = new InputAction(binding: "<XRController>{RightHand}/deviceRotation");
-    }
+    // These store the current controller positions/rotations (like m_MousePosition in the mouse version)
+    Vector3 m_LeftControllerPosition;
+    Quaternion m_LeftControllerRotation;
+    Vector3 m_RightControllerPosition;
+    Quaternion m_RightControllerRotation;
 
     void OnEnable()
     {
-        m_LeftControllerPosition.Enable();
-        m_LeftControllerRotation.Enable();
-        m_RightControllerPosition.Enable();
-        m_RightControllerRotation.Enable();
+        
     }
 
     void OnDisable()
     {
-        m_LeftControllerPosition.Disable();
-        m_LeftControllerRotation.Disable();
-        m_RightControllerPosition.Disable();
-        m_RightControllerRotation.Disable();
+        
     }
 
     public void SetTeacher()
@@ -63,7 +50,7 @@ public class DataSync : MonoBehaviour
         m_IsTeacher = true;
     }
 
-    public void ReadData(DataStreamReader stream)
+    public void ReadData(Unity.Collections.DataStreamReader stream)
     {
         m_LastControllerData.timestamp = stream.ReadFloat();
         
@@ -91,35 +78,41 @@ public class DataSync : MonoBehaviour
         driver.BeginSend(connection, out var writer);
         writer.WriteFloat(Time.time);
         
-        // Get current controller positions and rotations
-        Vector3 leftPos = m_LeftControllerPosition.ReadValue<Vector3>();
-        Quaternion leftRot = m_LeftControllerRotation.ReadValue<Quaternion>();
-        Vector3 rightPos = m_RightControllerPosition.ReadValue<Vector3>();
-        Quaternion rightRot = m_RightControllerRotation.ReadValue<Quaternion>();
+        // Send current controller data (like sending mouse position)
+        writer.WriteFloat(m_LeftControllerPosition.x);
+        writer.WriteFloat(m_LeftControllerPosition.y);
+        writer.WriteFloat(m_LeftControllerPosition.z);
+        writer.WriteFloat(m_LeftControllerRotation.x);
+        writer.WriteFloat(m_LeftControllerRotation.y);
+        writer.WriteFloat(m_LeftControllerRotation.z);
+        writer.WriteFloat(m_LeftControllerRotation.w);
         
-        // Send left controller data
-        writer.WriteFloat(leftPos.x);
-        writer.WriteFloat(leftPos.y);
-        writer.WriteFloat(leftPos.z);
-        writer.WriteFloat(leftRot.x);
-        writer.WriteFloat(leftRot.y);
-        writer.WriteFloat(leftRot.z);
-        writer.WriteFloat(leftRot.w);
-        
-        // Send right controller data
-        writer.WriteFloat(rightPos.x);
-        writer.WriteFloat(rightPos.y);
-        writer.WriteFloat(rightPos.z);
-        writer.WriteFloat(rightRot.x);
-        writer.WriteFloat(rightRot.y);
-        writer.WriteFloat(rightRot.z);
-        writer.WriteFloat(rightRot.w);
+        writer.WriteFloat(m_RightControllerPosition.x);
+        writer.WriteFloat(m_RightControllerPosition.y);
+        writer.WriteFloat(m_RightControllerPosition.z);
+        writer.WriteFloat(m_RightControllerRotation.x);
+        writer.WriteFloat(m_RightControllerRotation.y);
+        writer.WriteFloat(m_RightControllerRotation.z);
+        writer.WriteFloat(m_RightControllerRotation.w);
         
         driver.EndSend(writer);
     }
 
     void Update()
     {
+        // Get current controller positions/rotations from XR Rig transforms
+        if (m_XRLeftController != null)
+        {
+            m_LeftControllerPosition = m_XRLeftController.position;
+            m_LeftControllerRotation = m_XRLeftController.rotation;
+        }
+        
+        if (m_XRRightController != null)
+        {
+            m_RightControllerPosition = m_XRRightController.position;
+            m_RightControllerRotation = m_XRRightController.rotation;
+        }
+
         if (m_IsTeacher)
         {
             UpdateTeacher();
@@ -132,72 +125,86 @@ public class DataSync : MonoBehaviour
 
     void UpdateTeacher()
     {
-        // Update controller transforms with current VR controller data
-        if (m_LeftControllerTransform != null)
+        // Teacher sees their own natural movement
+        if (m_LeftHandTransform != null)
         {
-            m_LeftControllerTransform.position = m_LeftControllerPosition.ReadValue<Vector3>();
-            m_LeftControllerTransform.rotation = m_LeftControllerRotation.ReadValue<Quaternion>();
+            m_LeftHandTransform.position = m_LeftControllerPosition;
+            m_LeftHandTransform.rotation = m_LeftControllerRotation;
         }
         
-        if (m_RightControllerTransform != null)
+        if (m_RightHandTransform != null)
         {
-            m_RightControllerTransform.position = m_RightControllerPosition.ReadValue<Vector3>();
-            m_RightControllerTransform.rotation = m_RightControllerRotation.ReadValue<Quaternion>();
-        }
-    }
-
-    void UpdateStudent()
-    {
-        // Get current local controller data
-        Vector3 localLeftPos = m_LeftControllerPosition.ReadValue<Vector3>();
-        Quaternion localLeftRot = m_LeftControllerRotation.ReadValue<Quaternion>();
-        Vector3 localRightPos = m_RightControllerPosition.ReadValue<Vector3>();
-        Quaternion localRightRot = m_RightControllerRotation.ReadValue<Quaternion>();
-        
-        // Validate quaternions - use identity if invalid (just so we do not get errors when controllers are not connected)
-        if (localLeftRot.x == 0 && localLeftRot.y == 0 && localLeftRot.z == 0 && localLeftRot.w == 0)
-            localLeftRot = Quaternion.identity;
-        if (localRightRot.x == 0 && localRightRot.y == 0 && localRightRot.z == 0 && localRightRot.w == 0)
-            localRightRot = Quaternion.identity;
-        if (m_LastControllerData.leftRotation.x == 0 && m_LastControllerData.leftRotation.y == 0 && 
-            m_LastControllerData.leftRotation.z == 0 && m_LastControllerData.leftRotation.w == 0)
-            m_LastControllerData.leftRotation = Quaternion.identity;
-        if (m_LastControllerData.rightRotation.x == 0 && m_LastControllerData.rightRotation.y == 0 && 
-            m_LastControllerData.rightRotation.z == 0 && m_LastControllerData.rightRotation.w == 0)
-            m_LastControllerData.rightRotation = Quaternion.identity;
-        
-        // Interpolate between local and foreign controller data based on ratio slider
-        float ratio = m_RatioSlider.value;
-        
-        // Update left controller
-        if (m_LeftControllerTransform != null)
-        {
-            Vector3 newLeftPos = Vector3.Lerp(localLeftPos, m_LastControllerData.leftPosition, ratio);
-            Quaternion newLeftRot = Quaternion.Lerp(localLeftRot, m_LastControllerData.leftRotation, ratio);
-            m_LeftControllerTransform.position = newLeftPos;
-            m_LeftControllerTransform.rotation = newLeftRot;
+            m_RightHandTransform.position = m_RightControllerPosition;
+            m_RightHandTransform.rotation = m_RightControllerRotation;
         }
         
-        // Update right controller
-        if (m_RightControllerTransform != null)
-        {
-            Vector3 newRightPos = Vector3.Lerp(localRightPos, m_LastControllerData.rightPosition, ratio);
-            Quaternion newRightRot = Quaternion.Lerp(localRightRot, m_LastControllerData.rightRotation, ratio);
-            m_RightControllerTransform.position = newRightPos;
-            m_RightControllerTransform.rotation = newRightRot;
-        }
-        
-        // Update foreign controller transforms to show remote user's controllers
+        // Show student's hands as foreign controllers
         if (m_ForeignLeftController != null)
         {
+            m_ForeignLeftController.gameObject.SetActive(true);
             m_ForeignLeftController.position = m_LastControllerData.leftPosition;
             m_ForeignLeftController.rotation = m_LastControllerData.leftRotation;
         }
         
         if (m_ForeignRightController != null)
         {
+            m_ForeignRightController.gameObject.SetActive(true);
             m_ForeignRightController.position = m_LastControllerData.rightPosition;
             m_ForeignRightController.rotation = m_LastControllerData.rightRotation;
+        }
+    }
+
+    void UpdateStudent()
+    {
+        // Validate quaternions - use identity if invalid
+        Quaternion leftRot = m_LeftControllerRotation;
+        Quaternion rightRot = m_RightControllerRotation;
+        Quaternion foreignLeftRot = m_LastControllerData.leftRotation;
+        Quaternion foreignRightRot = m_LastControllerData.rightRotation;
+
+        if (leftRot.x == 0 && leftRot.y == 0 && leftRot.z == 0 && leftRot.w == 0)
+            leftRot = Quaternion.identity;
+        if (rightRot.x == 0 && rightRot.y == 0 && rightRot.z == 0 && rightRot.w == 0)
+            rightRot = Quaternion.identity;
+        if (foreignLeftRot.x == 0 && foreignLeftRot.y == 0 && foreignLeftRot.z == 0 && foreignLeftRot.w == 0)
+            foreignLeftRot = Quaternion.identity;
+        if (foreignRightRot.x == 0 && foreignRightRot.y == 0 && foreignRightRot.z == 0 && foreignRightRot.w == 0)
+            foreignRightRot = Quaternion.identity;
+
+        // Calculate averaged position between student's input and teacher's position
+        float ratio = m_RatioSlider.value;
+        
+        Vector3 averagedLeftPos = Vector3.Lerp(m_LeftControllerPosition, m_LastControllerData.leftPosition, ratio);
+        Quaternion averagedLeftRot = Quaternion.Lerp(leftRot, foreignLeftRot, ratio);
+        Vector3 averagedRightPos = Vector3.Lerp(m_RightControllerPosition, m_LastControllerData.rightPosition, ratio);
+        Quaternion averagedRightRot = Quaternion.Lerp(rightRot, foreignRightRot, ratio);
+
+        // Student sees the averaged position as their "actual" hands
+        if (m_LeftHandTransform != null)
+        {
+            m_LeftHandTransform.position = averagedLeftPos;
+            m_LeftHandTransform.rotation = averagedLeftRot;
+        }
+        
+        if (m_RightHandTransform != null)
+        {
+            m_RightHandTransform.position = averagedRightPos;
+            m_RightHandTransform.rotation = averagedRightRot;
+        }
+        
+        // Show teacher's hands as foreign controllers
+        if (m_ForeignLeftController != null)
+        {
+            m_ForeignLeftController.gameObject.SetActive(true);
+            m_ForeignLeftController.position = m_LastControllerData.leftPosition;
+            m_ForeignLeftController.rotation = foreignLeftRot;
+        }
+        
+        if (m_ForeignRightController != null)
+        {
+            m_ForeignRightController.gameObject.SetActive(true);
+            m_ForeignRightController.position = m_LastControllerData.rightPosition;
+            m_ForeignRightController.rotation = foreignRightRot;
         }
     }
 }
