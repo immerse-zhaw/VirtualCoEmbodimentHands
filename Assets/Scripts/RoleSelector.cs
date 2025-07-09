@@ -12,10 +12,14 @@ public class RoleSelector : MonoBehaviour
     [SerializeField] Slider m_RatioSlider;
     [SerializeField] TMP_InputField m_IPMask;
     [SerializeField] Button m_ConnectButton;
-    [SerializeField] GameObject m_LeftControllerVisual;
-    [SerializeField] GameObject m_RightControllerVisual;
-    [SerializeField] GameObject m_ForeignLeftControllerVisual;
-    [SerializeField] GameObject m_ForeignRightControllerVisual;
+    
+    [Header("Controller Visuals")]
+    [SerializeField] GameObject m_LocalLeftController;
+    [SerializeField] GameObject m_LocalRightController;
+    [SerializeField] GameObject m_BlendLeftController;
+    [SerializeField] GameObject m_BlendRightController;
+    [SerializeField] GameObject m_ForeignLeftController;
+    [SerializeField] GameObject m_ForeignRightController;
     [SerializeField] string m_ServerMessage = "SERVER_IP";
     [SerializeField] ushort m_BroadcastPort = 8888;
     [SerializeField] ushort m_ServerPort = 7777;
@@ -33,11 +37,15 @@ public class RoleSelector : MonoBehaviour
         m_RatioSlider.gameObject.SetActive(true);
         m_RatioSlider.interactable = true;
         
-        // Activate controller visuals for student
-        if (m_LeftControllerVisual != null) m_LeftControllerVisual.SetActive(true);
-        if (m_RightControllerVisual != null) m_RightControllerVisual.SetActive(true);
-        if (m_ForeignLeftControllerVisual != null) m_ForeignLeftControllerVisual.SetActive(true);
-        if (m_ForeignRightControllerVisual != null) m_ForeignRightControllerVisual.SetActive(true);
+        m_DataSync.SetStudent();
+        
+        // Student sees: BLEND (averaged) + FOREIGN (teacher's hands)
+        if (m_LocalLeftController != null) m_LocalLeftController.SetActive(false);
+        if (m_LocalRightController != null) m_LocalRightController.SetActive(false);
+        if (m_BlendLeftController != null) m_BlendLeftController.SetActive(true);
+        if (m_BlendRightController != null) m_BlendRightController.SetActive(true);
+        if (m_ForeignLeftController != null) m_ForeignLeftController.SetActive(true);
+        if (m_ForeignRightController != null) m_ForeignRightController.SetActive(true);
 
         var client = gameObject.AddComponent<ClientBehaviour>();
         client.Initialize(m_StatusText, m_DataSync, m_ServerMessage, m_BroadcastPort, m_ServerPort, m_IPMask, m_ConnectButton);
@@ -50,6 +58,14 @@ public class RoleSelector : MonoBehaviour
         m_ServerAddressText.gameObject.SetActive(true);
         
         m_DataSync.SetTeacher();
+
+        // Teacher sees: LOCAL (their natural hands) only
+        if (m_LocalLeftController != null) m_LocalLeftController.SetActive(true);
+        if (m_LocalRightController != null) m_LocalRightController.SetActive(true);
+        if (m_BlendLeftController != null) m_BlendLeftController.SetActive(false);
+        if (m_BlendRightController != null) m_BlendRightController.SetActive(false);
+        if (m_ForeignLeftController != null) m_ForeignLeftController.SetActive(false);
+        if (m_ForeignRightController != null) m_ForeignRightController.SetActive(false);
 
         var server = gameObject.AddComponent<ServerBehaviour>();
         server.Initialize(m_StatusText, m_DataSync, m_ServerMessage, m_BroadcastPort, m_ServerPort, m_ServerAddressText);
