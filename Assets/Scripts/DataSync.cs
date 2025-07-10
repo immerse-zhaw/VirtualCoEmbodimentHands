@@ -16,6 +16,13 @@ public class DataSync : MonoBehaviour
     [SerializeField] Transform m_OutputLeftController;
     [SerializeField] Transform m_OutputRightController;
 
+    [Header("Camera Reference")]
+    [SerializeField] Transform m_CameraOffset; // Reference to Camera Offset from XR Rig
+
+    [Header("Hand Offsets")]
+    [SerializeField] Vector3 m_LeftHandOffset = new Vector3(0.017656594514846803f, 1.3973441123962403f, -7.541669845581055f);
+    [SerializeField] Vector3 m_RightHandOffset = new Vector3(0.10000000149011612f, 1.3963439464569092f, -7.619999885559082f);
+
     [SerializeField] Slider m_RatioSlider;
 
     private bool m_IsTeacher = false;
@@ -55,27 +62,33 @@ public class DataSync : MonoBehaviour
     {
         driver.BeginSend(connection, out var writer);
 
+        // Send controller positions relative to camera offset (head position)
+        Vector3 leftRelativePos = m_CameraOffset.InverseTransformPoint(m_LocalLeftController.position);
+        Quaternion leftRelativeRot = Quaternion.Inverse(m_CameraOffset.rotation) * m_LocalLeftController.rotation;
+        Vector3 rightRelativePos = m_CameraOffset.InverseTransformPoint(m_LocalRightController.position);
+        Quaternion rightRelativeRot = Quaternion.Inverse(m_CameraOffset.rotation) * m_LocalRightController.rotation;
+
         // LEFT controller
         writer.WriteFloat(Time.time);
-        writer.WriteFloat(m_LocalLeftController.position.x);
-        writer.WriteFloat(m_LocalLeftController.position.y);
-        writer.WriteFloat(m_LocalLeftController.position.z);
+        writer.WriteFloat(leftRelativePos.x);
+        writer.WriteFloat(leftRelativePos.y);
+        writer.WriteFloat(leftRelativePos.z);
 
-        writer.WriteFloat(m_LocalLeftController.rotation.x);
-        writer.WriteFloat(m_LocalLeftController.rotation.y);
-        writer.WriteFloat(m_LocalLeftController.rotation.z);
-        writer.WriteFloat(m_LocalLeftController.rotation.w);
+        writer.WriteFloat(leftRelativeRot.x);
+        writer.WriteFloat(leftRelativeRot.y);
+        writer.WriteFloat(leftRelativeRot.z);
+        writer.WriteFloat(leftRelativeRot.w);
 
         // RIGHT controller
         writer.WriteFloat(Time.time);
-        writer.WriteFloat(m_LocalRightController.position.x);
-        writer.WriteFloat(m_LocalRightController.position.y);
-        writer.WriteFloat(m_LocalRightController.position.z);
+        writer.WriteFloat(rightRelativePos.x);
+        writer.WriteFloat(rightRelativePos.y);
+        writer.WriteFloat(rightRelativePos.z);
 
-        writer.WriteFloat(m_LocalRightController.rotation.x);
-        writer.WriteFloat(m_LocalRightController.rotation.y);
-        writer.WriteFloat(m_LocalRightController.rotation.z);
-        writer.WriteFloat(m_LocalRightController.rotation.w);
+        writer.WriteFloat(rightRelativeRot.x);
+        writer.WriteFloat(rightRelativeRot.y);
+        writer.WriteFloat(rightRelativeRot.z);
+        writer.WriteFloat(rightRelativeRot.w);
 
         driver.EndSend(writer);
     }
@@ -95,21 +108,28 @@ public class DataSync : MonoBehaviour
     void UpdateTeacher()
     {
         // Teacher sees their actual controllers (already done via input)
-        m_OutputLeftController.position = m_LocalLeftController.position;
-        m_OutputLeftController.rotation = m_LocalLeftController.rotation;
+        // Use local transforms since output controllers are children of VR controllers
+        m_OutputLeftController.localPosition = m_LocalLeftController.localPosition;
+        m_OutputLeftController.localRotation = m_LocalLeftController.localRotation;
 
-        m_OutputRightController.position = m_LocalRightController.position;
-        m_OutputRightController.rotation = m_LocalRightController.rotation;
+        m_OutputRightController.localPosition = m_LocalRightController.localPosition;
+        m_OutputRightController.localRotation = m_LocalRightController.localRotation;
     }
 
     void UpdateStudent()
     {
         float w = m_RatioSlider.value;
 
-        // Validate quaternions before blending
-        Quaternion localLeftRot = m_LocalLeftController.rotation;
-        Quaternion localRightRot = m_LocalRightController.rotation;
+        // Get local controller positions relative to camera offset
+        Vector3 localLeftPos = m_CameraOffset.InverseTransformPoint(m_LocalLeftController.position);
+        Quaternion localLeftRot = Quaternion.Inverse(m_CameraOffset.rotation) * m_LocalLeftController.rotation;
+        Vector3 localRightPos = m_CameraOffset.InverseTransformPoint(m_LocalRightController.position);
+        Quaternion localRightRot = Quaternion.Inverse(m_CameraOffset.rotation) * m_LocalRightController.rotation;
+
+        // Foreign data is already relative to camera offset from teacher
+        Vector3 foreignLeftPos = m_LastLeft.position;
         Quaternion foreignLeftRot = m_LastLeft.rotation;
+        Vector3 foreignRightPos = m_LastRight.position;
         Quaternion foreignRightRot = m_LastRight.rotation;
 
         // Ensure quaternions are valid (not zero)
@@ -122,29 +142,43 @@ public class DataSync : MonoBehaviour
         if (foreignRightRot.x == 0 && foreignRightRot.y == 0 && foreignRightRot.z == 0 && foreignRightRot.w == 0)
             foreignRightRot = Quaternion.identity;
 
-        // Blend left
-        Vector3 blendedLeftPos = Vector3.Lerp(m_LocalLeftController.position, m_LastLeft.position, w);
+        // Blend relative positions and rotations
+        Vector3 blendedLeftPos = Vector3.Lerp(localLeftPos, foreignLeftPos, w);
         Quaternion blendedLeftRot = Quaternion.Lerp(localLeftRot, foreignLeftRot, w);
-        m_OutputLeftController.position = blendedLeftPos;
-        m_OutputLeftController.rotation = blendedLeftRot;
-
-        // Blend right
-        Vector3 blendedRightPos = Vector3.Lerp(m_LocalRightController.position, m_LastRight.position, w);
+        Vector3 blendedRightPos = Vector3.Lerp(localRightPos, foreignRightPos, w);
         Quaternion blendedRightRot = Quaternion.Lerp(localRightRot, foreignRightRot, w);
-        m_OutputRightController.position = blendedRightPos;
-        m_OutputRightController.rotation = blendedRightRot;
 
-        // Also visualize foreign controllers (optional)
+        // Apply hand offsets to blended positions
+        blendedLeftPos += m_LeftHandOffset;
+        blendedRightPos += m_RightHandOffset;
+
+        // Convert blended relative positions back to world space relative to student's camera
+        Vector3 blendedLeftWorldPos = m_CameraOffset.TransformPoint(blendedLeftPos);
+        Quaternion blendedLeftWorldRot = m_CameraOffset.rotation * blendedLeftRot;
+        Vector3 blendedRightWorldPos = m_CameraOffset.TransformPoint(blendedRightPos);
+        Quaternion blendedRightWorldRot = m_CameraOffset.rotation * blendedRightRot;
+
+        // Set blended controllers in world space
+        m_OutputLeftController.position = blendedLeftWorldPos;
+        m_OutputLeftController.rotation = blendedLeftWorldRot;
+        m_OutputRightController.position = blendedRightWorldPos;
+        m_OutputRightController.rotation = blendedRightWorldRot;
+
+        // Set foreign controllers relative to student's camera
         if (m_ForeignLeftController)
         {
-            m_ForeignLeftController.position = m_LastLeft.position;
-            m_ForeignLeftController.rotation = foreignLeftRot;
+            Vector3 foreignLeftWorldPos = m_CameraOffset.TransformPoint(foreignLeftPos);
+            Quaternion foreignLeftWorldRot = m_CameraOffset.rotation * foreignLeftRot;
+            m_ForeignLeftController.position = foreignLeftWorldPos;
+            m_ForeignLeftController.rotation = foreignLeftWorldRot;
         }
 
         if (m_ForeignRightController)
         {
-            m_ForeignRightController.position = m_LastRight.position;
-            m_ForeignRightController.rotation = foreignRightRot;
+            Vector3 foreignRightWorldPos = m_CameraOffset.TransformPoint(foreignRightPos);
+            Quaternion foreignRightWorldRot = m_CameraOffset.rotation * foreignRightRot;
+            m_ForeignRightController.position = foreignRightWorldPos;
+            m_ForeignRightController.rotation = foreignRightWorldRot;
         }
     }
 }
