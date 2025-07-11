@@ -19,11 +19,25 @@ public class DataSync : MonoBehaviour
     [Header("Camera Reference")]
     [SerializeField] Transform m_CameraOffset; // Reference to Camera Offset from XR Rig
 
-    [Header("Hand Offsets")]
-    [SerializeField] Vector3 m_LeftHandOffset = new Vector3(0.017656594514846803f, 1.3973441123962403f, -7.541669845581055f);
-    [SerializeField] Vector3 m_RightHandOffset = new Vector3(0.10000000149011612f, 1.3963439464569092f, -7.619999885559082f);
+    [Header("Blended Hand Offsets")]
+    [SerializeField] Vector3 m_BlendedLeftHandOffset = new Vector3(0.017656594514846803f, 1.3973441123962403f, -7.541669845581055f);
+    [SerializeField] Vector3 m_BlendedRightHandOffset = new Vector3(0.10000000149011612f, 1.3963439464569092f, -7.619999885559082f);
+    
+    [Header("Blended Rotation Offsets")]
+    [SerializeField] Vector3 m_BlendedLeftHandRotationOffset = Vector3.zero;
+    [SerializeField] Vector3 m_BlendedRightHandRotationOffset = Vector3.zero;
+    
+    [Header("Foreign Hand Offsets")]
+    [SerializeField] Vector3 m_ForeignLeftHandOffset = new Vector3(0.017656594514846803f, 1.3973441123962403f, -7.541669845581055f);
+    [SerializeField] Vector3 m_ForeignRightHandOffset = new Vector3(0.10000000149011612f, 1.3963439464569092f, -7.619999885559082f);
+    
+    [Header("Foreign Rotation Offsets")]
+    [SerializeField] Vector3 m_ForeignLeftHandRotationOffset = Vector3.zero;
+    [SerializeField] Vector3 m_ForeignRightHandRotationOffset = Vector3.zero;
 
+    [Header("UI Controls")]
     [SerializeField] Slider m_RatioSlider;
+    [SerializeField] Slider m_HeightAdjustmentSlider;
 
     private bool m_IsTeacher = false;
 
@@ -36,6 +50,17 @@ public class DataSync : MonoBehaviour
 
     private TimedTransform m_LastLeft;
     private TimedTransform m_LastRight;
+
+    void Start()
+    {
+        // Initialize height adjustment slider if assigned
+        if (m_HeightAdjustmentSlider != null)
+        {
+            m_HeightAdjustmentSlider.minValue = -0.2f;
+            m_HeightAdjustmentSlider.maxValue = 0.2f;
+            m_HeightAdjustmentSlider.value = 0f;
+        }
+    }
 
     public void SetTeacher()
     {
@@ -148,9 +173,22 @@ public class DataSync : MonoBehaviour
         Vector3 blendedRightPos = Vector3.Lerp(localRightPos, foreignRightPos, w);
         Quaternion blendedRightRot = Quaternion.Lerp(localRightRot, foreignRightRot, w);
 
-        // Apply hand offsets to blended positions
-        blendedLeftPos += m_LeftHandOffset;
-        blendedRightPos += m_RightHandOffset;
+        // Apply blended hand offsets to blended positions
+        blendedLeftPos += m_BlendedLeftHandOffset;
+        blendedRightPos += m_BlendedRightHandOffset;
+
+        // Apply height adjustment from slider to blended positions
+        if (m_HeightAdjustmentSlider != null)
+        {
+            blendedLeftPos.y += m_HeightAdjustmentSlider.value;
+            blendedRightPos.y += m_HeightAdjustmentSlider.value;
+        }
+
+        // Apply blended rotation offsets to blended rotations
+        Quaternion blendedLeftRotOffset = Quaternion.Euler(m_BlendedLeftHandRotationOffset);
+        Quaternion blendedRightRotOffset = Quaternion.Euler(m_BlendedRightHandRotationOffset);
+        blendedLeftRot = blendedLeftRot * blendedLeftRotOffset;
+        blendedRightRot = blendedRightRot * blendedRightRotOffset;
 
         // Convert blended relative positions back to world space relative to student's camera
         Vector3 blendedLeftWorldPos = m_CameraOffset.TransformPoint(blendedLeftPos);
@@ -167,16 +205,38 @@ public class DataSync : MonoBehaviour
         // Set foreign controllers relative to student's camera
         if (m_ForeignLeftController)
         {
-            Vector3 foreignLeftWorldPos = m_CameraOffset.TransformPoint(foreignLeftPos);
-            Quaternion foreignLeftWorldRot = m_CameraOffset.rotation * foreignLeftRot;
+            // Apply foreign offsets to foreign positions and rotations
+            Vector3 foreignLeftPosWithOffset = foreignLeftPos + m_ForeignLeftHandOffset;
+            
+            // Apply height adjustment from slider
+            if (m_HeightAdjustmentSlider != null)
+            {
+                foreignLeftPosWithOffset.y += m_HeightAdjustmentSlider.value;
+            }
+            
+            Quaternion foreignLeftRotWithOffset = foreignLeftRot * Quaternion.Euler(m_ForeignLeftHandRotationOffset);
+            
+            Vector3 foreignLeftWorldPos = m_CameraOffset.TransformPoint(foreignLeftPosWithOffset);
+            Quaternion foreignLeftWorldRot = m_CameraOffset.rotation * foreignLeftRotWithOffset;
             m_ForeignLeftController.position = foreignLeftWorldPos;
             m_ForeignLeftController.rotation = foreignLeftWorldRot;
         }
 
         if (m_ForeignRightController)
         {
-            Vector3 foreignRightWorldPos = m_CameraOffset.TransformPoint(foreignRightPos);
-            Quaternion foreignRightWorldRot = m_CameraOffset.rotation * foreignRightRot;
+            // Apply foreign offsets to foreign positions and rotations
+            Vector3 foreignRightPosWithOffset = foreignRightPos + m_ForeignRightHandOffset;
+            
+            // Apply height adjustment from slider
+            if (m_HeightAdjustmentSlider != null)
+            {
+                foreignRightPosWithOffset.y += m_HeightAdjustmentSlider.value;
+            }
+            
+            Quaternion foreignRightRotWithOffset = foreignRightRot * Quaternion.Euler(m_ForeignRightHandRotationOffset);
+            
+            Vector3 foreignRightWorldPos = m_CameraOffset.TransformPoint(foreignRightPosWithOffset);
+            Quaternion foreignRightWorldRot = m_CameraOffset.rotation * foreignRightRotWithOffset;
             m_ForeignRightController.position = foreignRightWorldPos;
             m_ForeignRightController.rotation = foreignRightWorldRot;
         }
