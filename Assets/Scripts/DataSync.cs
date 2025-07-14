@@ -148,83 +148,96 @@ public class DataSync : MonoBehaviour
     {
         // Teacher sees their own BLENDED hands (blend of teacher + student with teacher-controlled ratio)
         float w = m_RatioSlider.value;
+        
+        // Debug: Show current weight/ratio
+        Debug.Log($"[TEACHER] Ratio Weight: {w:F3} (1.0 = full teacher, 0.0 = full student)");
 
-        // Get local controller positions relative to camera offset
-        Vector3 localLeftPos = m_CameraOffset.InverseTransformPoint(m_LocalLeftController.position);
-        Quaternion localLeftRot = Quaternion.Inverse(m_CameraOffset.rotation) * m_LocalLeftController.rotation;
-        Vector3 localRightPos = m_CameraOffset.InverseTransformPoint(m_LocalRightController.position);
-        Quaternion localRightRot = Quaternion.Inverse(m_CameraOffset.rotation) * m_LocalRightController.rotation;
+        // Use direct world positions since controllers are already in correct coordinate space
+        Vector3 localLeftPos = m_LocalLeftController.position;
+        Quaternion localLeftRot = m_LocalLeftController.rotation;
+        Vector3 localRightPos = m_LocalRightController.position;
+        Quaternion localRightRot = m_LocalRightController.rotation;
 
-        // Foreign data is already relative to camera offset from student
-        Vector3 foreignLeftPos = m_LastReceivedData.leftHand.position;
-        Quaternion foreignLeftRot = m_LastReceivedData.leftHand.rotation;
-        Vector3 foreignRightPos = m_LastReceivedData.rightHand.position;
-        Quaternion foreignRightRot = m_LastReceivedData.rightHand.rotation;
+        Vector3 blendedLeftPos, blendedRightPos;
+        Quaternion blendedLeftRot, blendedRightRot;
 
-        // Ensure quaternions are valid (not zero)
-        if (localLeftRot.x == 0 && localLeftRot.y == 0 && localLeftRot.z == 0 && localLeftRot.w == 0)
-            localLeftRot = Quaternion.identity;
-        if (localRightRot.x == 0 && localRightRot.y == 0 && localRightRot.z == 0 && localRightRot.w == 0)
-            localRightRot = Quaternion.identity;
-        if (foreignLeftRot.x == 0 && foreignLeftRot.y == 0 && foreignLeftRot.z == 0 && foreignLeftRot.w == 0)
-            foreignLeftRot = Quaternion.identity;
-        if (foreignRightRot.x == 0 && foreignRightRot.y == 0 && foreignRightRot.z == 0 && foreignRightRot.w == 0)
-            foreignRightRot = Quaternion.identity;
+        if (w >= 0.99f) // Essentially full teacher - use local positions directly, no blending
+        {
+            blendedLeftPos = localLeftPos;
+            blendedLeftRot = localLeftRot;
+            blendedRightPos = localRightPos;
+            blendedRightRot = localRightRot;
+            
+            Debug.Log("[TEACHER] Using direct local positions (no blending)");
+        }
+        else
+        {
+            // Only do coordinate transformations and blending if we actually need to blend
+            Vector3 foreignLeftPos = m_CameraOffset.TransformPoint(m_LastReceivedData.leftHand.position);
+            Quaternion foreignLeftRot = m_CameraOffset.rotation * m_LastReceivedData.leftHand.rotation;
+            Vector3 foreignRightPos = m_CameraOffset.TransformPoint(m_LastReceivedData.rightHand.position);
+            Quaternion foreignRightRot = m_CameraOffset.rotation * m_LastReceivedData.rightHand.rotation;
 
-        // Blend relative positions and rotations (w=1 means full teacher, w=0 means full student)
-        Vector3 blendedLeftPos = Vector3.Lerp(foreignLeftPos, localLeftPos, w);
-        Quaternion blendedLeftRot = Quaternion.Lerp(foreignLeftRot, localLeftRot, w);
-        Vector3 blendedRightPos = Vector3.Lerp(foreignRightPos, localRightPos, w);
-        Quaternion blendedRightRot = Quaternion.Lerp(foreignRightRot, localRightRot, w);
+            // Ensure quaternions are valid (not zero)
+            if (localLeftRot.x == 0 && localLeftRot.y == 0 && localLeftRot.z == 0 && localLeftRot.w == 0)
+                localLeftRot = Quaternion.identity;
+            if (localRightRot.x == 0 && localRightRot.y == 0 && localRightRot.z == 0 && localRightRot.w == 0)
+                localRightRot = Quaternion.identity;
+            if (foreignLeftRot.x == 0 && foreignLeftRot.y == 0 && foreignLeftRot.z == 0 && foreignLeftRot.w == 0)
+                foreignLeftRot = Quaternion.identity;
+            if (foreignRightRot.x == 0 && foreignRightRot.y == 0 && foreignRightRot.z == 0 && foreignRightRot.w == 0)
+                foreignRightRot = Quaternion.identity;
 
-        // Apply blended hand offsets only when blending (proportional to how much student input is used)
-        // When w=1 (full teacher), no offsets. When w=0 (full student), full offsets.
-        float studentInfluence = 1.0f - w;
-        blendedLeftPos += m_BlendedLeftHandOffset * studentInfluence;
-        blendedRightPos += m_BlendedRightHandOffset * studentInfluence;
+            // Blend world positions and rotations
+            blendedLeftPos = Vector3.Lerp(foreignLeftPos, localLeftPos, w);
+            blendedLeftRot = Quaternion.Lerp(foreignLeftRot, localLeftRot, w);
+            blendedRightPos = Vector3.Lerp(foreignRightPos, localRightPos, w);
+            blendedRightRot = Quaternion.Lerp(foreignRightRot, localRightRot, w);
 
-        // Apply height adjustment from teacher's local slider to blended positions
+            // Apply blended hand offsets when blending
+            float studentInfluence = 1.0f - w;
+            blendedLeftPos += m_BlendedLeftHandOffset * studentInfluence;
+            blendedRightPos += m_BlendedRightHandOffset * studentInfluence;
+
+            // Apply blended rotation offsets when blending
+            Quaternion blendedLeftRotOffset = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(m_BlendedLeftHandRotationOffset), studentInfluence);
+            Quaternion blendedRightRotOffset = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(m_BlendedRightHandRotationOffset), studentInfluence);
+            blendedLeftRot = blendedLeftRot * blendedLeftRotOffset;
+            blendedRightRot = blendedRightRot * blendedRightRotOffset;
+            
+            Debug.Log($"[TEACHER] Blending with student data (w={w:F3})");
+        }
+
+        // Apply height adjustment (this is the only offset that should be applied when w=1.0)
         if (m_HeightAdjustmentSlider != null)
         {
             blendedLeftPos.y += m_HeightAdjustmentSlider.value;
             blendedRightPos.y += m_HeightAdjustmentSlider.value;
         }
 
-        // Apply blended rotation offsets only when blending (proportional to student influence)
-        Quaternion blendedLeftRotOffset = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(m_BlendedLeftHandRotationOffset), studentInfluence);
-        Quaternion blendedRightRotOffset = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(m_BlendedRightHandRotationOffset), studentInfluence);
-        blendedLeftRot = blendedLeftRot * blendedLeftRotOffset;
-        blendedRightRot = blendedRightRot * blendedRightRotOffset;
-
-        // Convert blended relative positions back to world space relative to teacher's camera
-        Vector3 blendedLeftWorldPos = m_CameraOffset.TransformPoint(blendedLeftPos);
-        Quaternion blendedLeftWorldRot = m_CameraOffset.rotation * blendedLeftRot;
-        Vector3 blendedRightWorldPos = m_CameraOffset.TransformPoint(blendedRightPos);
-        Quaternion blendedRightWorldRot = m_CameraOffset.rotation * blendedRightRot;
-
-        // Set blended controllers (what teacher actually sees)
-        m_OutputLeftController.position = blendedLeftWorldPos;
-        m_OutputLeftController.rotation = blendedLeftWorldRot;
-        m_OutputRightController.position = blendedRightWorldPos;
-        m_OutputRightController.rotation = blendedRightWorldRot;
+        // Set blended controllers directly in world space
+        m_OutputLeftController.position = blendedLeftPos;
+        m_OutputLeftController.rotation = blendedLeftRot;
+        m_OutputRightController.position = blendedRightPos;
+        m_OutputRightController.rotation = blendedRightRot;
     }
 
     void UpdateStudent()
     {
         // Use the ratio value received from teacher
         float w = m_LastReceivedData.ratioValue;
+        
+        // Use direct world positions since controllers are already in correct coordinate space
+        Vector3 localLeftPos = m_LocalLeftController.position;
+        Quaternion localLeftRot = m_LocalLeftController.rotation;
+        Vector3 localRightPos = m_LocalRightController.position;
+        Quaternion localRightRot = m_LocalRightController.rotation;
 
-        // Get local controller positions relative to camera offset
-        Vector3 localLeftPos = m_CameraOffset.InverseTransformPoint(m_LocalLeftController.position);
-        Quaternion localLeftRot = Quaternion.Inverse(m_CameraOffset.rotation) * m_LocalLeftController.rotation;
-        Vector3 localRightPos = m_CameraOffset.InverseTransformPoint(m_LocalRightController.position);
-        Quaternion localRightRot = Quaternion.Inverse(m_CameraOffset.rotation) * m_LocalRightController.rotation;
-
-        // Foreign data is already relative to camera offset from teacher
-        Vector3 foreignLeftPos = m_LastReceivedData.leftHand.position;
-        Quaternion foreignLeftRot = m_LastReceivedData.leftHand.rotation;
-        Vector3 foreignRightPos = m_LastReceivedData.rightHand.position;
-        Quaternion foreignRightRot = m_LastReceivedData.rightHand.rotation;
+        // Convert received relative positions back to world space using current camera position
+        Vector3 foreignLeftPos = m_CameraOffset.TransformPoint(m_LastReceivedData.leftHand.position);
+        Quaternion foreignLeftRot = m_CameraOffset.rotation * m_LastReceivedData.leftHand.rotation;
+        Vector3 foreignRightPos = m_CameraOffset.TransformPoint(m_LastReceivedData.rightHand.position);
+        Quaternion foreignRightRot = m_CameraOffset.rotation * m_LastReceivedData.rightHand.rotation;
 
         // Ensure quaternions are valid (not zero)
         if (localLeftRot.x == 0 && localLeftRot.y == 0 && localLeftRot.z == 0 && localLeftRot.w == 0)
@@ -236,7 +249,7 @@ public class DataSync : MonoBehaviour
         if (foreignRightRot.x == 0 && foreignRightRot.y == 0 && foreignRightRot.z == 0 && foreignRightRot.w == 0)
             foreignRightRot = Quaternion.identity;
 
-        // Blend relative positions and rotations
+        // Blend world positions and rotations
         Vector3 blendedLeftPos = Vector3.Lerp(localLeftPos, foreignLeftPos, w);
         Quaternion blendedLeftRot = Quaternion.Lerp(localLeftRot, foreignLeftRot, w);
         Vector3 blendedRightPos = Vector3.Lerp(localRightPos, foreignRightPos, w);
@@ -260,17 +273,11 @@ public class DataSync : MonoBehaviour
         blendedLeftRot = blendedLeftRot * blendedLeftRotOffset;
         blendedRightRot = blendedRightRot * blendedRightRotOffset;
 
-        // Convert blended relative positions back to world space relative to student's camera
-        Vector3 blendedLeftWorldPos = m_CameraOffset.TransformPoint(blendedLeftPos);
-        Quaternion blendedLeftWorldRot = m_CameraOffset.rotation * blendedLeftRot;
-        Vector3 blendedRightWorldPos = m_CameraOffset.TransformPoint(blendedRightPos);
-        Quaternion blendedRightWorldRot = m_CameraOffset.rotation * blendedRightRot;
-
-        // Set blended controllers in world space
-        m_OutputLeftController.position = blendedLeftWorldPos;
-        m_OutputLeftController.rotation = blendedLeftWorldRot;
-        m_OutputRightController.position = blendedRightWorldPos;
-        m_OutputRightController.rotation = blendedRightWorldRot;
+        // Set blended controllers directly in world space
+        m_OutputLeftController.position = blendedLeftPos;
+        m_OutputLeftController.rotation = blendedLeftRot;
+        m_OutputRightController.position = blendedRightPos;
+        m_OutputRightController.rotation = blendedRightRot;
 
         // Set foreign controllers relative to student's camera
         if (m_ForeignLeftController)
@@ -286,10 +293,8 @@ public class DataSync : MonoBehaviour
             
             Quaternion foreignLeftRotWithOffset = foreignLeftRot * Quaternion.Euler(m_ForeignLeftHandRotationOffset);
             
-            Vector3 foreignLeftWorldPos = m_CameraOffset.TransformPoint(foreignLeftPosWithOffset);
-            Quaternion foreignLeftWorldRot = m_CameraOffset.rotation * foreignLeftRotWithOffset;
-            m_ForeignLeftController.position = foreignLeftWorldPos;
-            m_ForeignLeftController.rotation = foreignLeftWorldRot;
+            m_ForeignLeftController.position = foreignLeftPosWithOffset;
+            m_ForeignLeftController.rotation = foreignLeftRotWithOffset;
         }
 
         if (m_ForeignRightController)
@@ -305,10 +310,8 @@ public class DataSync : MonoBehaviour
             
             Quaternion foreignRightRotWithOffset = foreignRightRot * Quaternion.Euler(m_ForeignRightHandRotationOffset);
             
-            Vector3 foreignRightWorldPos = m_CameraOffset.TransformPoint(foreignRightPosWithOffset);
-            Quaternion foreignRightWorldRot = m_CameraOffset.rotation * foreignRightRotWithOffset;
-            m_ForeignRightController.position = foreignRightWorldPos;
-            m_ForeignRightController.rotation = foreignRightWorldRot;
+            m_ForeignRightController.position = foreignRightPosWithOffset;
+            m_ForeignRightController.rotation = foreignRightRotWithOffset;
         }
     }
 }

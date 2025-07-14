@@ -76,9 +76,9 @@ public class RoleSelector : MonoBehaviour
         
         m_DataSync.SetTeacher();
 
-        // Teacher sees: BLEND (their own blended hands controlled by slider) only
-        if (m_LocalLeftController != null) m_LocalLeftController.SetActive(false);
-        if (m_LocalRightController != null) m_LocalRightController.SetActive(false);
+        // Teacher sees: LOCAL (their natural hands) + BLEND (their own blended hands controlled by slider)
+        if (m_LocalLeftController != null) m_LocalLeftController.SetActive(true);
+        if (m_LocalRightController != null) m_LocalRightController.SetActive(true);
         if (m_BlendLeftController != null) m_BlendLeftController.SetActive(true);
         if (m_BlendRightController != null) m_BlendRightController.SetActive(true);
         if (m_ForeignLeftController != null) m_ForeignLeftController.SetActive(false);
