@@ -10,6 +10,7 @@ public class RoleSelector : MonoBehaviour
     [SerializeField] TMP_Text m_ServerAddressText;
     [SerializeField] DataSync m_DataSync;
     [SerializeField] Slider m_RatioSlider;
+    [SerializeField] Slider m_HeightAdjustmentSlider;
     [SerializeField] TMP_InputField m_IPMask;
     [SerializeField] Button m_ConnectButton;
     
@@ -34,8 +35,14 @@ public class RoleSelector : MonoBehaviour
     {
         m_TeacherButton.gameObject.SetActive(false);
         m_StudentButton.gameObject.SetActive(false);
-        m_RatioSlider.gameObject.SetActive(true);
-        m_RatioSlider.interactable = true;
+        
+        // Student cannot control ratio (teacher-controlled) but can adjust height for their own view
+        m_RatioSlider.gameObject.SetActive(false);
+        if (m_HeightAdjustmentSlider != null) 
+        {
+            m_HeightAdjustmentSlider.gameObject.SetActive(true);
+            m_HeightAdjustmentSlider.interactable = true;
+        }
         
         m_DataSync.SetStudent();
         
@@ -55,15 +62,25 @@ public class RoleSelector : MonoBehaviour
     {
         m_TeacherButton.gameObject.SetActive(false);
         m_StudentButton.gameObject.SetActive(false);
+        
+        // Teacher controls both ratio and height adjustment
+        m_RatioSlider.gameObject.SetActive(true);
+        m_RatioSlider.interactable = true;
+        if (m_HeightAdjustmentSlider != null) 
+        {
+            m_HeightAdjustmentSlider.gameObject.SetActive(true);
+            m_HeightAdjustmentSlider.interactable = true;
+        }
+        
         m_ServerAddressText.gameObject.SetActive(true);
         
         m_DataSync.SetTeacher();
 
-        // Teacher sees: LOCAL (their natural hands) only
-        if (m_LocalLeftController != null) m_LocalLeftController.SetActive(true);
-        if (m_LocalRightController != null) m_LocalRightController.SetActive(true);
-        if (m_BlendLeftController != null) m_BlendLeftController.SetActive(false);
-        if (m_BlendRightController != null) m_BlendRightController.SetActive(false);
+        // Teacher sees: BLEND (their own blended hands controlled by slider) only
+        if (m_LocalLeftController != null) m_LocalLeftController.SetActive(false);
+        if (m_LocalRightController != null) m_LocalRightController.SetActive(false);
+        if (m_BlendLeftController != null) m_BlendLeftController.SetActive(true);
+        if (m_BlendRightController != null) m_BlendRightController.SetActive(true);
         if (m_ForeignLeftController != null) m_ForeignLeftController.SetActive(false);
         if (m_ForeignRightController != null) m_ForeignRightController.SetActive(false);
 

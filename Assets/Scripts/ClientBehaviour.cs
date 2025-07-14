@@ -78,6 +78,12 @@ public class ClientBehaviour : MonoBehaviour
                 return;
             }
         }
+
+        // Send student's hand data to teacher
+        if (m_Connection.IsCreated)
+        {
+            m_DataSync.SendData(m_Driver, m_Connection);
+        }
     }
 
     void OnDestroy()

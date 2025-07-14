@@ -77,8 +77,14 @@ public class ServerBehaviour : MonoBehaviour
                     m_Connections[i] = default;
                     break;
                 }
+                else if (command == NetworkEvent.Type.Data)
+                {
+                    // Receive student's hand data
+                    m_DataSync.ReadData(stream);
+                }
             }
             
+            // Send teacher's hand data to student
             m_DataSync.SendData(m_Driver, m_Connections[i]);
         }
     }
