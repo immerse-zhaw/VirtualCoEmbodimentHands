@@ -97,7 +97,26 @@ public class DataSync : MonoBehaviour
 
     public void SendData(NetworkDriver driver, NetworkConnection connection)
     {
-        driver.BeginSend(connection, out var writer);
+        // Check if the connection is valid before trying to send
+        if (!connection.IsCreated)
+        {
+            return;
+        }
+
+        var result = driver.BeginSend(connection, out var writer);
+        
+        // Check if BeginSend was successful
+        if (result != 0)
+        {
+            return;
+        }
+
+        // Verify that all required transforms are assigned
+        if (m_LocalLeftController == null || m_LocalRightController == null || m_CameraOffset == null)
+        {
+            Debug.LogError("DataSync: Missing required Transform references!");
+            return;
+        }
 
         // Send controller positions relative to camera offset (head position)
         Vector3 leftRelativePos = m_CameraOffset.InverseTransformPoint(m_LocalLeftController.position);
