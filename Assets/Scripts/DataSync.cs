@@ -56,7 +56,6 @@ public class DataSync : MonoBehaviour
     }
 
     private NetworkData m_LastReceivedData;
-    private float m_LastSentRatio = 0f; // Track the last ratio we sent
 
     void Start()
     {
@@ -127,11 +126,8 @@ public class DataSync : MonoBehaviour
         writer.WriteFloat(rightRelativeRot.z);
         writer.WriteFloat(rightRelativeRot.w);
 
-        // Send control values (both teacher and student send their ratio)
-        writer.WriteFloat(m_RatioSlider.value);
-        
-        // Update last sent ratio for control detection
-        m_LastSentRatio = m_RatioSlider.value;
+        // Send control values (only teacher sends ratio)
+        writer.WriteFloat(m_IsTeacher ? m_RatioSlider.value : 0f);
 
         driver.EndSend(writer);
     }
@@ -150,24 +146,8 @@ public class DataSync : MonoBehaviour
 
     void UpdateTeacher()
     {
-        // Check if teacher is actively changing the slider (local control)
-        bool isLocallyControlled = Mathf.Abs(m_RatioSlider.value - m_LastSentRatio) > 0.01f;
-        
-        float w;
-        if (isLocallyControlled)
-        {
-            // Teacher is controlling - use local slider value
-            w = m_RatioSlider.value;
-        }
-        else
-        {
-            // Use received value from student and update local slider
-            w = m_LastReceivedData.ratioValue;
-            if (m_RatioSlider != null && Mathf.Abs(m_RatioSlider.value - w) > 0.01f)
-            {
-                m_RatioSlider.value = w;
-            }
-        }
+        // Teacher sees their own BLENDED hands (blend of teacher + student with teacher-controlled ratio)
+        float w = m_RatioSlider.value;
 
         // Get local controller positions relative to camera offset
         Vector3 localLeftPos = m_CameraOffset.InverseTransformPoint(m_LocalLeftController.position);
@@ -191,17 +171,17 @@ public class DataSync : MonoBehaviour
         if (foreignRightRot.x == 0 && foreignRightRot.y == 0 && foreignRightRot.z == 0 && foreignRightRot.w == 0)
             foreignRightRot = Quaternion.identity;
 
-        // Blend relative positions and rotations - TEACHER perspective
-        // When w=1 (slider to teacher), use more LOCAL. When w=0 (slider to student), use more FOREIGN
+        // Blend relative positions and rotations (w=1 means full teacher, w=0 means full student)
         Vector3 blendedLeftPos = Vector3.Lerp(foreignLeftPos, localLeftPos, w);
         Quaternion blendedLeftRot = Quaternion.Lerp(foreignLeftRot, localLeftRot, w);
         Vector3 blendedRightPos = Vector3.Lerp(foreignRightPos, localRightPos, w);
         Quaternion blendedRightRot = Quaternion.Lerp(foreignRightRot, localRightRot, w);
 
-        // Apply blended hand offsets proportional to foreign influence for teacher
+        // Apply blended hand offsets only when blending (proportional to how much student input is used)
         // When w=1 (full teacher), no offsets. When w=0 (full student), full offsets.
-        blendedLeftPos += m_BlendedLeftHandOffset * (1.0f - w);
-        blendedRightPos += m_BlendedRightHandOffset * (1.0f - w);
+        float studentInfluence = 1.0f - w;
+        blendedLeftPos += m_BlendedLeftHandOffset * studentInfluence;
+        blendedRightPos += m_BlendedRightHandOffset * studentInfluence;
 
         // Apply height adjustment from teacher's local slider to blended positions
         if (m_HeightAdjustmentSlider != null)
@@ -210,9 +190,9 @@ public class DataSync : MonoBehaviour
             blendedRightPos.y += m_HeightAdjustmentSlider.value;
         }
 
-        // Apply blended rotation offsets proportional to foreign influence for teacher
-        Quaternion blendedLeftRotOffset = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(m_BlendedLeftHandRotationOffset), (1.0f - w));
-        Quaternion blendedRightRotOffset = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(m_BlendedRightHandRotationOffset), (1.0f - w));
+        // Apply blended rotation offsets only when blending (proportional to student influence)
+        Quaternion blendedLeftRotOffset = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(m_BlendedLeftHandRotationOffset), studentInfluence);
+        Quaternion blendedRightRotOffset = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(m_BlendedRightHandRotationOffset), studentInfluence);
         blendedLeftRot = blendedLeftRot * blendedLeftRotOffset;
         blendedRightRot = blendedRightRot * blendedRightRotOffset;
 
@@ -222,72 +202,17 @@ public class DataSync : MonoBehaviour
         Vector3 blendedRightWorldPos = m_CameraOffset.TransformPoint(blendedRightPos);
         Quaternion blendedRightWorldRot = m_CameraOffset.rotation * blendedRightRot;
 
-        // Set blended controllers (what teacher sees)
+        // Set blended controllers (what teacher actually sees)
         m_OutputLeftController.position = blendedLeftWorldPos;
         m_OutputLeftController.rotation = blendedLeftWorldRot;
         m_OutputRightController.position = blendedRightWorldPos;
         m_OutputRightController.rotation = blendedRightWorldRot;
-
-        // Set foreign controllers relative to teacher's camera (same as student logic)
-        if (m_ForeignLeftController)
-        {
-            // Apply foreign offsets to foreign positions and rotations
-            Vector3 foreignLeftPosWithOffset = foreignLeftPos + m_ForeignLeftHandOffset;
-            
-            // Apply height adjustment from teacher's local slider
-            if (m_HeightAdjustmentSlider != null)
-            {
-                foreignLeftPosWithOffset.y += m_HeightAdjustmentSlider.value;
-            }
-            
-            Quaternion foreignLeftRotWithOffset = foreignLeftRot * Quaternion.Euler(m_ForeignLeftHandRotationOffset);
-            
-            Vector3 foreignLeftWorldPos = m_CameraOffset.TransformPoint(foreignLeftPosWithOffset);
-            Quaternion foreignLeftWorldRot = m_CameraOffset.rotation * foreignLeftRotWithOffset;
-            m_ForeignLeftController.position = foreignLeftWorldPos;
-            m_ForeignLeftController.rotation = foreignLeftWorldRot;
-        }
-
-        if (m_ForeignRightController)
-        {
-            // Apply foreign offsets to foreign positions and rotations
-            Vector3 foreignRightPosWithOffset = foreignRightPos + m_ForeignRightHandOffset;
-            
-            // Apply height adjustment from teacher's local slider
-            if (m_HeightAdjustmentSlider != null)
-            {
-                foreignRightPosWithOffset.y += m_HeightAdjustmentSlider.value;
-            }
-            
-            Quaternion foreignRightRotWithOffset = foreignRightRot * Quaternion.Euler(m_ForeignRightHandRotationOffset);
-            
-            Vector3 foreignRightWorldPos = m_CameraOffset.TransformPoint(foreignRightPosWithOffset);
-            Quaternion foreignRightWorldRot = m_CameraOffset.rotation * foreignRightRotWithOffset;
-            m_ForeignRightController.position = foreignRightWorldPos;
-            m_ForeignRightController.rotation = foreignRightWorldRot;
-        }
     }
 
     void UpdateStudent()
     {
-        // Check if student is actively changing the slider (local control)
-        bool isLocallyControlled = Mathf.Abs(m_RatioSlider.value - m_LastSentRatio) > 0.01f;
-        
-        float w;
-        if (isLocallyControlled)
-        {
-            // Student is controlling - use local slider value
-            w = m_RatioSlider.value;
-        }
-        else
-        {
-            // Use received value from teacher and update local slider
-            w = m_LastReceivedData.ratioValue;
-            if (m_RatioSlider != null && Mathf.Abs(m_RatioSlider.value - w) > 0.01f)
-            {
-                m_RatioSlider.value = w;
-            }
-        }
+        // Use the ratio value received from teacher
+        float w = m_LastReceivedData.ratioValue;
 
         // Get local controller positions relative to camera offset
         Vector3 localLeftPos = m_CameraOffset.InverseTransformPoint(m_LocalLeftController.position);
