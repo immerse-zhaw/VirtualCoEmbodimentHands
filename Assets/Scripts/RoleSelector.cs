@@ -36,8 +36,9 @@ public class RoleSelector : MonoBehaviour
         m_TeacherButton.gameObject.SetActive(false);
         m_StudentButton.gameObject.SetActive(false);
         
-        // Student cannot control ratio (teacher-controlled) but can adjust height for their own view
-        m_RatioSlider.gameObject.SetActive(false);
+        // Student can control ratio and height adjustment
+        m_RatioSlider.gameObject.SetActive(true);
+        m_RatioSlider.interactable = true;
         if (m_HeightAdjustmentSlider != null) 
         {
             m_HeightAdjustmentSlider.gameObject.SetActive(true);
@@ -76,13 +77,13 @@ public class RoleSelector : MonoBehaviour
         
         m_DataSync.SetTeacher();
 
-        // Teacher sees: BLEND (their own blended hands controlled by slider) only
-        if (m_LocalLeftController != null) m_LocalLeftController.SetActive(false);
-        if (m_LocalRightController != null) m_LocalRightController.SetActive(false);
+        // Teacher sees: LOCAL (their natural hands) + BLEND (blended hands) + FOREIGN (student's hands)
+        if (m_LocalLeftController != null) m_LocalLeftController.SetActive(true);
+        if (m_LocalRightController != null) m_LocalRightController.SetActive(true);
         if (m_BlendLeftController != null) m_BlendLeftController.SetActive(true);
         if (m_BlendRightController != null) m_BlendRightController.SetActive(true);
-        if (m_ForeignLeftController != null) m_ForeignLeftController.SetActive(false);
-        if (m_ForeignRightController != null) m_ForeignRightController.SetActive(false);
+        if (m_ForeignLeftController != null) m_ForeignLeftController.SetActive(true);
+        if (m_ForeignRightController != null) m_ForeignRightController.SetActive(true);
 
         var server = gameObject.AddComponent<ServerBehaviour>();
         server.Initialize(m_StatusText, m_DataSync, m_ServerMessage, m_BroadcastPort, m_ServerPort, m_ServerAddressText);
