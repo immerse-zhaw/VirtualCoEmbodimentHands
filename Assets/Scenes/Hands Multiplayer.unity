@@ -458,7 +458,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6598815579406187037, guid: 18ddb545287c546e19cc77dc9fbb2189, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -836,11 +836,11 @@ PrefabInstance:
       objectReference: {fileID: 869916932}
     - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
       propertyPath: m_BlendedLeftHandOffset.x
-      value: 0
+      value: 0.001
       objectReference: {fileID: 0}
     - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
       propertyPath: m_BlendedLeftHandOffset.y
-      value: 0
+      value: 0.02
       objectReference: {fileID: 0}
     - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
       propertyPath: m_BlendedLeftHandOffset.z
@@ -848,11 +848,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
       propertyPath: m_ForeignLeftHandOffset.x
-      value: 0
+      value: 0.001
       objectReference: {fileID: 0}
     - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
       propertyPath: m_ForeignLeftHandOffset.y
-      value: 0
+      value: 0.02
       objectReference: {fileID: 0}
     - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
       propertyPath: m_ForeignLeftHandOffset.z
@@ -864,11 +864,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
       propertyPath: m_BlendedRightHandOffset.x
-      value: 0
+      value: -0.001
       objectReference: {fileID: 0}
     - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
       propertyPath: m_BlendedRightHandOffset.y
-      value: 0
+      value: 0.02
       objectReference: {fileID: 0}
     - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
       propertyPath: m_BlendedRightHandOffset.z
@@ -876,11 +876,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
       propertyPath: m_ForeignRightHandOffset.x
-      value: 0
+      value: -0.001
       objectReference: {fileID: 0}
     - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
       propertyPath: m_ForeignRightHandOffset.y
-      value: 0
+      value: 0.02
       objectReference: {fileID: 0}
     - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
       propertyPath: m_ForeignRightHandOffset.z
@@ -891,12 +891,20 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 0}
     - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
+      propertyPath: m_BlendedLeftHandRotationOffset.x
+      value: -2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
       propertyPath: m_ForeignLeftHandRotationOffset.x
-      value: 0
+      value: -2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
+      propertyPath: m_BlendedRightHandRotationOffset.x
+      value: -2
       objectReference: {fileID: 0}
     - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
       propertyPath: m_ForeignRightHandRotationOffset.x
-      value: 0
+      value: -2
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

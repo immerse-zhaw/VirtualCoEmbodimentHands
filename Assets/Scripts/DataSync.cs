@@ -20,8 +20,8 @@ public class DataSync : MonoBehaviour
     [SerializeField] Transform m_CameraOffset; // Reference to Camera Offset from XR Rig
 
     [Header("Blended Hand Offsets")]
-    [SerializeField] Vector3 m_BlendedLeftHandOffset = new Vector3(0.017656594514846803f, 1.3973441123962403f, -7.541669845581055f);
-    [SerializeField] Vector3 m_BlendedRightHandOffset = new Vector3(0.10000000149011612f, 1.3963439464569092f, -7.619999885559082f);
+    [SerializeField] Vector3 m_BlendedLeftHandOffset = new Vector3(0.0f, 0.0f, 0.0f);
+    [SerializeField] Vector3 m_BlendedRightHandOffset = new Vector3(0.0f, 0.0f, 0.0f);
     
     [Header("Blended Rotation Offsets")]
     [SerializeField] Vector3 m_BlendedLeftHandRotationOffset = Vector3.zero;
@@ -217,10 +217,12 @@ public class DataSync : MonoBehaviour
         Vector3 blendedRightPos = Vector3.Lerp(foreignRightPos, localRightPos, w);
         Quaternion blendedRightRot = Quaternion.Lerp(foreignRightRot, localRightRot, w);
 
-        // Apply blended hand offsets proportional to foreign influence for teacher
-        // When w=1 (full teacher), no offsets. When w=0 (full student), full offsets.
-        blendedLeftPos += m_BlendedLeftHandOffset * (1.0f - w);
-        blendedRightPos += m_BlendedRightHandOffset * (1.0f - w);
+        // Apply blended hand offsets for visual alignment (always applied for calibration)
+        // These offsets help align the blended hands with your local hands visually
+        blendedLeftPos += m_BlendedLeftHandOffset;
+        blendedRightPos += m_BlendedRightHandOffset;
+
+        
 
         // Apply height adjustment from teacher's local slider to blended positions
         if (m_HeightAdjustmentSlider != null)
@@ -229,9 +231,9 @@ public class DataSync : MonoBehaviour
             blendedRightPos.y += m_HeightAdjustmentSlider.value;
         }
 
-        // Apply blended rotation offsets proportional to foreign influence for teacher
-        Quaternion blendedLeftRotOffset = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(m_BlendedLeftHandRotationOffset), (1.0f - w));
-        Quaternion blendedRightRotOffset = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(m_BlendedRightHandRotationOffset), (1.0f - w));
+        // Apply blended rotation offsets for visual alignment (always applied for calibration)
+        Quaternion blendedLeftRotOffset = Quaternion.Euler(m_BlendedLeftHandRotationOffset);
+        Quaternion blendedRightRotOffset = Quaternion.Euler(m_BlendedRightHandRotationOffset);
         blendedLeftRot = blendedLeftRot * blendedLeftRotOffset;
         blendedRightRot = blendedRightRot * blendedRightRotOffset;
 
@@ -242,10 +244,28 @@ public class DataSync : MonoBehaviour
         Quaternion blendedRightWorldRot = m_CameraOffset.rotation * blendedRightRot;
 
         // Set blended controllers (what teacher sees)
-        m_OutputLeftController.position = blendedLeftWorldPos;
-        m_OutputLeftController.rotation = blendedLeftWorldRot;
-        m_OutputRightController.position = blendedRightWorldPos;
-        m_OutputRightController.rotation = blendedRightWorldRot;
+        // When teacher has full weight (w=1.0), disable blended hands since they'd just show local hands
+        bool showBlendedHands = w < 0.99f; // Small threshold to account for floating point precision
+        
+        if (m_OutputLeftController != null)
+        {
+            m_OutputLeftController.gameObject.SetActive(showBlendedHands);
+            if (showBlendedHands)
+            {
+                m_OutputLeftController.position = blendedLeftWorldPos;
+                m_OutputLeftController.rotation = blendedLeftWorldRot;
+            }
+        }
+        
+        if (m_OutputRightController != null)
+        {
+            m_OutputRightController.gameObject.SetActive(showBlendedHands);
+            if (showBlendedHands)
+            {
+                m_OutputRightController.position = blendedRightWorldPos;
+                m_OutputRightController.rotation = blendedRightWorldRot;
+            }
+        }
 
         // Set foreign controllers relative to teacher's camera (same as student logic)
         if (m_ForeignLeftController)
@@ -336,10 +356,12 @@ public class DataSync : MonoBehaviour
         Vector3 blendedRightPos = Vector3.Lerp(localRightPos, foreignRightPos, w);
         Quaternion blendedRightRot = Quaternion.Lerp(localRightRot, foreignRightRot, w);
 
-        // Apply blended hand offsets proportional to teacher influence
-        // When w=0 (full student), no offsets. When w=1 (full teacher), full offsets.
-        blendedLeftPos += m_BlendedLeftHandOffset * w;
-        blendedRightPos += m_BlendedRightHandOffset * w;
+        // Apply blended hand offsets for visual alignment (always applied for calibration)
+        // These offsets help align the blended hands with your local hands visually
+        blendedLeftPos += m_BlendedLeftHandOffset;
+        blendedRightPos += m_BlendedRightHandOffset;
+
+        
 
         // Apply height adjustment from student's local slider to blended positions
         if (m_HeightAdjustmentSlider != null)
@@ -348,9 +370,9 @@ public class DataSync : MonoBehaviour
             blendedRightPos.y += m_HeightAdjustmentSlider.value;
         }
 
-        // Apply blended rotation offsets proportional to teacher influence
-        Quaternion blendedLeftRotOffset = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(m_BlendedLeftHandRotationOffset), w);
-        Quaternion blendedRightRotOffset = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(m_BlendedRightHandRotationOffset), w);
+        // Apply blended rotation offsets for visual alignment (always applied for calibration)
+        Quaternion blendedLeftRotOffset = Quaternion.Euler(m_BlendedLeftHandRotationOffset);
+        Quaternion blendedRightRotOffset = Quaternion.Euler(m_BlendedRightHandRotationOffset);
         blendedLeftRot = blendedLeftRot * blendedLeftRotOffset;
         blendedRightRot = blendedRightRot * blendedRightRotOffset;
 
