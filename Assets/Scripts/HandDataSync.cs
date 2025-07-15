@@ -9,13 +9,26 @@ public class HandDataSync : MonoBehaviour
     [Header("Camera Reference")]
     [SerializeField] Transform m_CameraOffset; // Reference to Camera Offset from XR Rig
 
-    [Header("Hand Visualization")]
-    [SerializeField] Transform m_LocalLeftHandVisual;
-    [SerializeField] Transform m_LocalRightHandVisual;
-    [SerializeField] Transform m_ForeignLeftHandVisual;
-    [SerializeField] Transform m_ForeignRightHandVisual;
-    [SerializeField] Transform m_BlendedLeftHandVisual;
-    [SerializeField] Transform m_BlendedRightHandVisual;
+    [Header("Local Hand References (auto-assigned at runtime)")]
+    [SerializeField] XRHandTrackingEvents m_LocalLeftHandTrackingEvents;
+    [SerializeField] XRHandTrackingEvents m_LocalRightHandTrackingEvents;
+    
+    [Header("Auto-Find Settings")]
+    [SerializeField] bool m_AutoFindLocalHands = true;
+    [SerializeField] string m_LocalHandSearchTag = ""; // Optional: specify a tag to search for
+    [SerializeField] Transform m_LocalHandSearchRoot; // Optional: specify root to search under (defaults to scene)
+
+    [Header("Foreign Hand Components (XRHandTrackingEvents should be disabled)")]
+    [SerializeField] XRHandSkeletonDriver m_ForeignLeftHandSkeletonDriver;
+    [SerializeField] XRHandSkeletonDriver m_ForeignRightHandSkeletonDriver;
+    [SerializeField] XRHandMeshController m_ForeignLeftHandMeshController;
+    [SerializeField] XRHandMeshController m_ForeignRightHandMeshController;
+
+    [Header("Blended Hand Components (XRHandTrackingEvents should be disabled)")]
+    [SerializeField] XRHandSkeletonDriver m_BlendedLeftHandSkeletonDriver;
+    [SerializeField] XRHandSkeletonDriver m_BlendedRightHandSkeletonDriver;
+    [SerializeField] XRHandMeshController m_BlendedLeftHandMeshController;
+    [SerializeField] XRHandMeshController m_BlendedRightHandMeshController;
 
     [Header("Hand Joint Tracking")]
     [SerializeField] List<XRHandJointID> m_TrackedJoints = new List<XRHandJointID>
@@ -47,6 +60,13 @@ public class HandDataSync : MonoBehaviour
 
     private bool m_IsTeacher = false;
     private XRHandSubsystem m_HandSubsystem;
+    private bool m_LocalHandsFound = false;
+
+    // Manual hand data for foreign and blended hands
+    private Dictionary<XRHandJointID, Pose> m_ForeignLeftHandJoints = new Dictionary<XRHandJointID, Pose>();
+    private Dictionary<XRHandJointID, Pose> m_ForeignRightHandJoints = new Dictionary<XRHandJointID, Pose>();
+    private Dictionary<XRHandJointID, Pose> m_BlendedLeftHandJoints = new Dictionary<XRHandJointID, Pose>();
+    private Dictionary<XRHandJointID, Pose> m_BlendedRightHandJoints = new Dictionary<XRHandJointID, Pose>();
 
     struct TimedHandJoint
     {
@@ -89,6 +109,149 @@ public class HandDataSync : MonoBehaviour
 
         // Find and subscribe to hand subsystem
         TryGetHandSubsystem();
+
+        // Try to find local hands immediately
+        if (m_AutoFindLocalHands)
+        {
+            TryFindLocalHands();
+        }
+
+        // Disable XR tracking on foreign and blended hands
+        DisableXRTrackingOnManagedHands();
+
+        // Initialize joint pose dictionaries
+        InitializeJointDictionaries();
+    }
+
+    void Update()
+    {
+        // Keep trying to find local hands until successful
+        if (m_AutoFindLocalHands && !m_LocalHandsFound)
+        {
+            TryFindLocalHands();
+        }
+
+        if (m_IsTeacher)
+        {
+            UpdateTeacher();
+        }
+        else
+        {
+            UpdateStudent();
+        }
+
+        // Always update foreign and blended hands in LateUpdate timing
+        // This ensures we override any XR tracking that might be affecting them
+        if (!m_IsTeacher)
+        {
+            UpdateBlendedHandData();
+            UpdateForeignHandData();
+        }
+    }
+
+    void LateUpdate()
+    {
+        // Apply our manual hand data after all XR updates are complete
+        // This ensures foreign/blended hands use our data, not XR tracking
+        if (!m_IsTeacher)
+        {
+            ApplyJointDataToSkeletonDriver(m_ForeignLeftHandSkeletonDriver, m_ForeignLeftHandJoints);
+            ApplyJointDataToSkeletonDriver(m_ForeignRightHandSkeletonDriver, m_ForeignRightHandJoints);
+            ApplyJointDataToSkeletonDriver(m_BlendedLeftHandSkeletonDriver, m_BlendedLeftHandJoints);
+            ApplyJointDataToSkeletonDriver(m_BlendedRightHandSkeletonDriver, m_BlendedRightHandJoints);
+        }
+    }
+
+    void TryFindLocalHands()
+    {
+        // Skip if already found or auto-find is disabled
+        if (m_LocalHandsFound || !m_AutoFindLocalHands)
+            return;
+
+        // Look for Hand Visualizer in the scene
+        GameObject handVisualizer = GameObject.Find("Hand Visualizer");
+        if (handVisualizer == null)
+        {
+            Debug.Log("Hand Visualizer not found, retrying...");
+            return;
+        }
+
+        // Find LeftHand(Clone) and RightHand(Clone)
+        Transform leftHandTransform = handVisualizer.transform.Find("LeftHand(Clone)");
+        Transform rightHandTransform = handVisualizer.transform.Find("RightHand(Clone)");
+
+        if (leftHandTransform != null && m_LocalLeftHandTrackingEvents == null)
+        {
+            m_LocalLeftHandTrackingEvents = leftHandTransform.GetComponent<XRHandTrackingEvents>();
+            if (m_LocalLeftHandTrackingEvents != null)
+            {
+                Debug.Log("Auto-assigned Left Hand Tracking Events from LeftHand(Clone)");
+            }
+        }
+
+        if (rightHandTransform != null && m_LocalRightHandTrackingEvents == null)
+        {
+            m_LocalRightHandTrackingEvents = rightHandTransform.GetComponent<XRHandTrackingEvents>();
+            if (m_LocalRightHandTrackingEvents != null)
+            {
+                Debug.Log("Auto-assigned Right Hand Tracking Events from RightHand(Clone)");
+            }
+        }
+
+        // Check if we found both hands
+        if (m_LocalLeftHandTrackingEvents != null && m_LocalRightHandTrackingEvents != null)
+        {
+            m_LocalHandsFound = true;
+            Debug.Log("Successfully found and assigned both local hand tracking events!");
+        }
+    }
+
+    bool DetermineHandSide(XRHandTrackingEvents handTrackingEvents)
+    {
+        // This method is no longer needed since we're finding by specific names
+        // But keeping it for potential future use
+        string name = handTrackingEvents.gameObject.name.ToLower();
+        return name.Contains("left");
+    }
+
+    // Manual assignment methods for inspector use
+    [ContextMenu("Find Local Hands Now")]
+    public void ManualFindLocalHands()
+    {
+        m_LocalHandsFound = false;
+        m_LocalLeftHandTrackingEvents = null;
+        m_LocalRightHandTrackingEvents = null;
+        TryFindLocalHands();
+    }
+
+    [ContextMenu("Clear Local Hand Assignments")]
+    public void ClearLocalHandAssignments()
+    {
+        m_LocalLeftHandTrackingEvents = null;
+        m_LocalRightHandTrackingEvents = null;
+        m_LocalHandsFound = false;
+    }
+
+    [ContextMenu("Test Foreign Hand Movement")]
+    public void TestForeignHandMovement()
+    {
+        // Test method to move foreign hands to a specific position near the camera
+        Vector3 testPosLeft = m_CameraOffset != null ? 
+            m_CameraOffset.position + m_CameraOffset.forward * 0.4f + m_CameraOffset.right * -0.15f :
+            new Vector3(-0.15f, 1.2f, 0.4f);
+        Vector3 testPosRight = m_CameraOffset != null ? 
+            m_CameraOffset.position + m_CameraOffset.forward * 0.4f + m_CameraOffset.right * 0.15f :
+            new Vector3(0.15f, 1.2f, 0.4f);
+        
+        Quaternion testRot = Quaternion.identity;
+        
+        foreach (var jointID in m_TrackedJoints)
+        {
+            m_ForeignLeftHandJoints[jointID] = new Pose(testPosLeft, testRot);
+            m_ForeignRightHandJoints[jointID] = new Pose(testPosRight, testRot);
+        }
+        
+        Debug.Log($"Test: Moving foreign hands to {testPosLeft} and {testPosRight}");
     }
 
     void OnEnable()
@@ -129,10 +292,15 @@ public class HandDataSync : MonoBehaviour
 
     void OnUpdatedHands(XRHandSubsystem subsystem, XRHandSubsystem.UpdateSuccessFlags updateSuccessFlags, XRHandSubsystem.UpdateType updateType)
     {
-        // Update hand visualizations in real-time
+        // Only process real-time updates for better performance
         if (updateType == XRHandSubsystem.UpdateType.Dynamic)
         {
-            UpdateHandVisuals();
+            // Update our internal hand data - actual application happens in LateUpdate
+            if (!m_IsTeacher)
+            {
+                UpdateBlendedHandData();
+                UpdateForeignHandData();
+            }
         }
     }
 
@@ -279,197 +447,230 @@ public class HandDataSync : MonoBehaviour
         driver.EndSend(writer);
     }
 
-    void Update()
-    {
-        if (m_IsTeacher)
-        {
-            UpdateTeacher();
-        }
-        else
-        {
-            UpdateStudent();
-        }
-    }
-
     void UpdateTeacher()
     {
-        // Teacher sees their actual hands
-        UpdateHandVisuals();
+        // Teacher sees their actual hands (local tracking handles this automatically)
+        // Show local hands, hide foreign and blended
+        SetHandVisibility(true, false, false);
     }
 
     void UpdateStudent()
     {
-        // Student sees blended hands based on ratio slider
-        UpdateHandVisuals();
+        // Student sees blended hands and optionally foreign hands
+        SetHandVisibility(false, true, true);
+        
+        // Update the blended and foreign hand data
+        UpdateBlendedHandData();
+        UpdateForeignHandData();
     }
 
-    void UpdateHandVisuals()
+    void SetHandVisibility(bool showLocal, bool showForeign, bool showBlended)
     {
-        if (m_HandSubsystem == null || !m_HandSubsystem.running)
+        // Control foreign hand visibility
+        if (m_ForeignLeftHandMeshController != null)
+            m_ForeignLeftHandMeshController.handMeshRenderer.enabled = showForeign;
+        if (m_ForeignRightHandMeshController != null)
+            m_ForeignRightHandMeshController.handMeshRenderer.enabled = showForeign;
+            
+        // Control blended hand visibility
+        if (m_BlendedLeftHandMeshController != null)
+            m_BlendedLeftHandMeshController.handMeshRenderer.enabled = showBlended;
+        if (m_BlendedRightHandMeshController != null)
+            m_BlendedRightHandMeshController.handMeshRenderer.enabled = showBlended;
+
+        // Control local hand visibility
+        if (m_LocalLeftHandTrackingEvents != null)
+        {
+            var meshController = m_LocalLeftHandTrackingEvents.GetComponent<XRHandMeshController>();
+            if (meshController != null)
+                meshController.handMeshRenderer.enabled = showLocal;
+        }
+        
+        if (m_LocalRightHandTrackingEvents != null)
+        {
+            var meshController = m_LocalRightHandTrackingEvents.GetComponent<XRHandMeshController>();
+            if (meshController != null)
+                meshController.handMeshRenderer.enabled = showLocal;
+        }
+    }
+
+    void UpdateBlendedHandData()
+    {
+        if (m_RatioSlider == null || m_HandSubsystem == null || !m_HandSubsystem.running)
             return;
-
-        if (m_IsTeacher)
-        {
-            // Teacher mode: show local hands
-            UpdateLocalHandVisuals();
-        }
-        else
-        {
-            // Student mode: show blended hands
-            UpdateBlendedHandVisuals();
-            UpdateForeignHandVisuals();
-        }
-    }
-
-    void UpdateLocalHandVisuals()
-    {
-        // Update local hand visuals with current tracking data
-        UpdateHandVisual(m_HandSubsystem.leftHand, m_LocalLeftHandVisual, Vector3.zero, Vector3.zero);
-        UpdateHandVisual(m_HandSubsystem.rightHand, m_LocalRightHandVisual, Vector3.zero, Vector3.zero);
-    }
-
-    void UpdateBlendedHandVisuals()
-    {
-        if (m_RatioSlider == null) return;
 
         float w = m_RatioSlider.value;
 
-        // Get wrist positions for blending (main reference point)
-        var localLeftWrist = m_HandSubsystem.leftHand.GetJoint(XRHandJointID.Wrist);
-        var localRightWrist = m_HandSubsystem.rightHand.GetJoint(XRHandJointID.Wrist);
+        // Update left hand blending
+        UpdateBlendedHandJoints(m_HandSubsystem.leftHand, m_LastForeignLeftHand, m_BlendedLeftHandJoints, w, m_BlendedLeftHandOffset, m_BlendedLeftHandRotationOffset);
+        
+        // Update right hand blending
+        UpdateBlendedHandJoints(m_HandSubsystem.rightHand, m_LastForeignRightHand, m_BlendedRightHandJoints, w, m_BlendedRightHandOffset, m_BlendedRightHandRotationOffset);
 
-        if (localLeftWrist.TryGetPose(out var localLeftPose) && 
-            m_LastForeignLeftHand.joints.ContainsKey(XRHandJointID.Wrist) &&
-            m_LastForeignLeftHand.joints[XRHandJointID.Wrist].isTracked)
+        // Application of data happens in LateUpdate to override XR tracking
+    }
+
+    void UpdateForeignHandData()
+    {
+        // Convert foreign hand data to joint poses 
+        ConvertForeignDataToJoints(m_LastForeignLeftHand, m_ForeignLeftHandJoints, m_ForeignLeftHandOffset, m_ForeignLeftHandRotationOffset);
+        ConvertForeignDataToJoints(m_LastForeignRightHand, m_ForeignRightHandJoints, m_ForeignRightHandOffset, m_ForeignRightHandRotationOffset);
+
+        // Application of data happens in LateUpdate to override XR tracking
+    }
+
+    void UpdateBlendedHandJoints(XRHand localHand, TimedHandData foreignHandData, Dictionary<XRHandJointID, Pose> blendedJoints, float blendRatio, Vector3 positionOffset, Vector3 rotationOffset)
+    {
+        foreach (var jointID in m_TrackedJoints)
         {
-            // Blend left hand
-            Vector3 localPos = m_CameraOffset.InverseTransformPoint(localLeftPose.position);
-            Quaternion localRot = Quaternion.Inverse(m_CameraOffset.rotation) * localLeftPose.rotation;
+            var localJoint = localHand.GetJoint(jointID);
             
-            var foreignJoint = m_LastForeignLeftHand.joints[XRHandJointID.Wrist];
-            Vector3 blendedPos = Vector3.Lerp(localPos, foreignJoint.position, w);
-            Quaternion blendedRot = Quaternion.Lerp(localRot, foreignJoint.rotation, w);
-
-            // Apply blended offsets
-            blendedPos += m_BlendedLeftHandOffset;
-            
-            // Apply height adjustment
-            if (m_HeightAdjustmentSlider != null)
+            if (localJoint.TryGetPose(out var localPose))
             {
-                blendedPos.y += m_HeightAdjustmentSlider.value;
-            }
+                // Convert local pose to camera-relative space
+                Vector3 localRelativePos = m_CameraOffset.InverseTransformPoint(localPose.position);
+                Quaternion localRelativeRot = Quaternion.Inverse(m_CameraOffset.rotation) * localPose.rotation;
 
-            // Apply rotation offset
-            blendedRot = blendedRot * Quaternion.Euler(m_BlendedLeftHandRotationOffset);
+                Vector3 blendedPos;
+                Quaternion blendedRot;
 
-            // Convert back to world space
-            Vector3 worldPos = m_CameraOffset.TransformPoint(blendedPos);
-            Quaternion worldRot = m_CameraOffset.rotation * blendedRot;
+                // Check if we have foreign data for this joint
+                if (foreignHandData.joints.ContainsKey(jointID) && foreignHandData.joints[jointID].isTracked)
+                {
+                    // Get foreign pose (already in camera-relative space)
+                    var foreignJoint = foreignHandData.joints[jointID];
+                    
+                    // Blend with foreign data
+                    blendedPos = Vector3.Lerp(localRelativePos, foreignJoint.position, blendRatio);
+                    blendedRot = Quaternion.Lerp(localRelativeRot, foreignJoint.rotation, blendRatio);
+                }
+                else
+                {
+                    // No foreign data: blend with the stored foreign joint position (stationary)
+                    if (m_ForeignLeftHandJoints.ContainsKey(jointID) || m_ForeignRightHandJoints.ContainsKey(jointID))
+                    {
+                        // Use the existing foreign joint position (from the appropriate hand)
+                        var foreignJoints = (localHand == m_HandSubsystem.leftHand) ? m_ForeignLeftHandJoints : m_ForeignRightHandJoints;
+                        
+                        if (foreignJoints.ContainsKey(jointID))
+                        {
+                            var foreignPose = foreignJoints[jointID];
+                            // Convert foreign world pose back to camera-relative space
+                            Vector3 foreignRelativePos = m_CameraOffset.InverseTransformPoint(foreignPose.position);
+                            Quaternion foreignRelativeRot = Quaternion.Inverse(m_CameraOffset.rotation) * foreignPose.rotation;
+                            
+                            // Blend with stationary foreign position
+                            blendedPos = Vector3.Lerp(localRelativePos, foreignRelativePos, blendRatio);
+                            blendedRot = Quaternion.Lerp(localRelativeRot, foreignRelativeRot, blendRatio);
+                        }
+                        else
+                        {
+                            // Fall back to local pose if no foreign data exists yet
+                            blendedPos = localRelativePos;
+                            blendedRot = localRelativeRot;
+                        }
+                    }
+                    else
+                    {
+                        // Fall back to local pose if no foreign data exists yet
+                        blendedPos = localRelativePos;
+                        blendedRot = localRelativeRot;
+                    }
+                }
 
-            if (m_BlendedLeftHandVisual != null)
-            {
-                m_BlendedLeftHandVisual.position = worldPos;
-                m_BlendedLeftHandVisual.rotation = worldRot;
-            }
-        }
+                // Apply offsets
+                blendedPos += positionOffset;
+                
+                // Apply height adjustment
+                if (m_HeightAdjustmentSlider != null)
+                {
+                    blendedPos.y += m_HeightAdjustmentSlider.value;
+                }
 
-        if (localRightWrist.TryGetPose(out var localRightPose) && 
-            m_LastForeignRightHand.joints.ContainsKey(XRHandJointID.Wrist) &&
-            m_LastForeignRightHand.joints[XRHandJointID.Wrist].isTracked)
-        {
-            // Blend right hand
-            Vector3 localPos = m_CameraOffset.InverseTransformPoint(localRightPose.position);
-            Quaternion localRot = Quaternion.Inverse(m_CameraOffset.rotation) * localRightPose.rotation;
-            
-            var foreignJoint = m_LastForeignRightHand.joints[XRHandJointID.Wrist];
-            Vector3 blendedPos = Vector3.Lerp(localPos, foreignJoint.position, w);
-            Quaternion blendedRot = Quaternion.Lerp(localRot, foreignJoint.rotation, w);
+                blendedRot = blendedRot * Quaternion.Euler(rotationOffset);
 
-            // Apply blended offsets
-            blendedPos += m_BlendedRightHandOffset;
-            
-            // Apply height adjustment
-            if (m_HeightAdjustmentSlider != null)
-            {
-                blendedPos.y += m_HeightAdjustmentSlider.value;
-            }
+                // Convert back to world space
+                Vector3 worldPos = m_CameraOffset.TransformPoint(blendedPos);
+                Quaternion worldRot = m_CameraOffset.rotation * blendedRot;
 
-            // Apply rotation offset
-            blendedRot = blendedRot * Quaternion.Euler(m_BlendedRightHandRotationOffset);
-
-            // Convert back to world space
-            Vector3 worldPos = m_CameraOffset.TransformPoint(blendedPos);
-            Quaternion worldRot = m_CameraOffset.rotation * blendedRot;
-
-            if (m_BlendedRightHandVisual != null)
-            {
-                m_BlendedRightHandVisual.position = worldPos;
-                m_BlendedRightHandVisual.rotation = worldRot;
+                blendedJoints[jointID] = new Pose(worldPos, worldRot);
             }
         }
     }
 
-    void UpdateForeignHandVisuals()
+    void ConvertForeignDataToJoints(TimedHandData foreignHandData, Dictionary<XRHandJointID, Pose> jointPoses, Vector3 positionOffset, Vector3 rotationOffset)
     {
-        // Update foreign hand visuals with received data
-        if (m_LastForeignLeftHand.joints.ContainsKey(XRHandJointID.Wrist) &&
-            m_LastForeignLeftHand.joints[XRHandJointID.Wrist].isTracked)
+        foreach (var jointID in m_TrackedJoints)
         {
-            var foreignJoint = m_LastForeignLeftHand.joints[XRHandJointID.Wrist];
-            Vector3 foreignPos = foreignJoint.position + m_ForeignLeftHandOffset;
-            
-            // Apply height adjustment
-            if (m_HeightAdjustmentSlider != null)
+            // Only update foreign joints if we have recent valid data
+            if (foreignHandData.joints.ContainsKey(jointID) && 
+                foreignHandData.joints[jointID].isTracked &&
+                foreignHandData.timestamp > 0)
             {
-                foreignPos.y += m_HeightAdjustmentSlider.value;
-            }
-            
-            Quaternion foreignRot = foreignJoint.rotation * Quaternion.Euler(m_ForeignLeftHandRotationOffset);
-            
-            Vector3 worldPos = m_CameraOffset.TransformPoint(foreignPos);
-            Quaternion worldRot = m_CameraOffset.rotation * foreignRot;
-            
-            if (m_ForeignLeftHandVisual != null)
-            {
-                m_ForeignLeftHandVisual.position = worldPos;
-                m_ForeignLeftHandVisual.rotation = worldRot;
-            }
-        }
+                var foreignJoint = foreignHandData.joints[jointID];
+                
+                // Apply offsets
+                Vector3 adjustedPos = foreignJoint.position + positionOffset;
+                
+                // Apply height adjustment
+                if (m_HeightAdjustmentSlider != null)
+                {
+                    adjustedPos.y += m_HeightAdjustmentSlider.value;
+                }
 
-        if (m_LastForeignRightHand.joints.ContainsKey(XRHandJointID.Wrist) &&
-            m_LastForeignRightHand.joints[XRHandJointID.Wrist].isTracked)
-        {
-            var foreignJoint = m_LastForeignRightHand.joints[XRHandJointID.Wrist];
-            Vector3 foreignPos = foreignJoint.position + m_ForeignRightHandOffset;
-            
-            // Apply height adjustment
-            if (m_HeightAdjustmentSlider != null)
-            {
-                foreignPos.y += m_HeightAdjustmentSlider.value;
+                Quaternion adjustedRot = foreignJoint.rotation * Quaternion.Euler(rotationOffset);
+
+                // Convert to world space
+                Vector3 worldPos = m_CameraOffset.TransformPoint(adjustedPos);
+                Quaternion worldRot = m_CameraOffset.rotation * adjustedRot;
+
+                // Update the stored foreign joint pose
+                jointPoses[jointID] = new Pose(worldPos, worldRot);
             }
-            
-            Quaternion foreignRot = foreignJoint.rotation * Quaternion.Euler(m_ForeignRightHandRotationOffset);
-            
-            Vector3 worldPos = m_CameraOffset.TransformPoint(foreignPos);
-            Quaternion worldRot = m_CameraOffset.rotation * foreignRot;
-            
-            if (m_ForeignRightHandVisual != null)
-            {
-                m_ForeignRightHandVisual.position = worldPos;
-                m_ForeignRightHandVisual.rotation = worldRot;
-            }
+            // If no valid foreign data, keep the existing pose in jointPoses (foreign hands stay still)
         }
     }
 
-    void UpdateHandVisual(XRHand hand, Transform visual, Vector3 offset, Vector3 rotationOffset)
+    void ApplyJointDataToSkeletonDriver(XRHandSkeletonDriver skeletonDriver, Dictionary<XRHandJointID, Pose> jointPoses)
     {
-        if (visual == null) return;
+        if (skeletonDriver == null) return;
 
-        var wristJoint = hand.GetJoint(XRHandJointID.Wrist);
-        if (wristJoint.TryGetPose(out var pose))
+        // Disable the XRHandTrackingEvents component temporarily to prevent interference
+        var trackingEvents = skeletonDriver.GetComponent<XRHandTrackingEvents>();
+        bool wasEnabled = false;
+        if (trackingEvents != null)
         {
-            visual.position = pose.position + offset;
-            visual.rotation = pose.rotation * Quaternion.Euler(rotationOffset);
+            wasEnabled = trackingEvents.enabled;
+            trackingEvents.enabled = false;
+        }
+
+        // Force the skeleton driver to use our manual poses instead of XR tracking
+        foreach (var jointRef in skeletonDriver.jointTransformReferences)
+        {
+            if (jointPoses.ContainsKey(jointRef.xrHandJointID) && jointRef.jointTransform != null)
+            {
+                var pose = jointPoses[jointRef.xrHandJointID];
+                
+                // Override the transform set by XR tracking
+                jointRef.jointTransform.position = pose.position;
+                jointRef.jointTransform.rotation = pose.rotation;
+            }
+        }
+
+        // Also override the root transform
+        if (skeletonDriver.rootTransform != null && jointPoses.ContainsKey(XRHandJointID.Wrist))
+        {
+            var wristPose = jointPoses[XRHandJointID.Wrist];
+            skeletonDriver.rootTransform.position = wristPose.position;
+            skeletonDriver.rootTransform.rotation = wristPose.rotation;
+        }
+
+        // Re-enable tracking events only for local hands (not foreign/blended)
+        if (trackingEvents != null && 
+            (skeletonDriver == m_LocalLeftHandTrackingEvents?.GetComponent<XRHandSkeletonDriver>() ||
+             skeletonDriver == m_LocalRightHandTrackingEvents?.GetComponent<XRHandSkeletonDriver>()))
+        {
+            trackingEvents.enabled = wasEnabled;
         }
     }
 
@@ -492,5 +693,91 @@ public class HandDataSync : MonoBehaviour
             return m_HandSubsystem.rightHand.GetJoint(XRHandJointID.Wrist).TryGetPose(out pose);
         }
         return false;
+    }
+
+    // Helper method to initialize joint dictionaries
+    void InitializeJointDictionaries()
+    {
+        // Try to get current local hand positions for better initialization
+        Vector3 leftHandPos = Vector3.zero;
+        Vector3 rightHandPos = Vector3.zero;
+        
+        if (m_HandSubsystem?.leftHand != null)
+        {
+            var wristJoint = m_HandSubsystem.leftHand.GetJoint(XRHandJointID.Wrist);
+            if (wristJoint.TryGetPose(out var leftPose))
+            {
+                leftHandPos = leftPose.position;
+            }
+        }
+        
+        if (m_HandSubsystem?.rightHand != null)
+        {
+            var wristJoint = m_HandSubsystem.rightHand.GetJoint(XRHandJointID.Wrist);
+            if (wristJoint.TryGetPose(out var rightPose))
+            {
+                rightHandPos = rightPose.position;
+            }
+        }
+        
+        // If we couldn't get hand positions, use reasonable defaults near the camera
+        if (leftHandPos == Vector3.zero)
+            leftHandPos = m_CameraOffset != null ? m_CameraOffset.position + m_CameraOffset.forward * 0.3f + m_CameraOffset.right * -0.2f : new Vector3(-0.2f, 1.2f, 0.3f);
+        if (rightHandPos == Vector3.zero)
+            rightHandPos = m_CameraOffset != null ? m_CameraOffset.position + m_CameraOffset.forward * 0.3f + m_CameraOffset.right * 0.2f : new Vector3(0.2f, 1.2f, 0.3f);
+        
+        foreach (var jointID in m_TrackedJoints)
+        {
+            // Initialize foreign hands to stay at the current local hand positions
+            m_ForeignLeftHandJoints[jointID] = new Pose(leftHandPos, Quaternion.identity);
+            m_ForeignRightHandJoints[jointID] = new Pose(rightHandPos, Quaternion.identity);
+            m_BlendedLeftHandJoints[jointID] = new Pose(leftHandPos, Quaternion.identity);
+            m_BlendedRightHandJoints[jointID] = new Pose(rightHandPos, Quaternion.identity);
+        }
+    }
+
+    void DisableXRTrackingOnManagedHands()
+    {
+        // Disable XR tracking events on foreign hands so we can control them manually
+        if (m_ForeignLeftHandSkeletonDriver != null)
+        {
+            var trackingEvents = m_ForeignLeftHandSkeletonDriver.GetComponent<XRHandTrackingEvents>();
+            if (trackingEvents != null)
+            {
+                trackingEvents.enabled = false;
+                Debug.Log("Disabled XR tracking on foreign left hand");
+            }
+        }
+
+        if (m_ForeignRightHandSkeletonDriver != null)
+        {
+            var trackingEvents = m_ForeignRightHandSkeletonDriver.GetComponent<XRHandTrackingEvents>();
+            if (trackingEvents != null)
+            {
+                trackingEvents.enabled = false;
+                Debug.Log("Disabled XR tracking on foreign right hand");
+            }
+        }
+
+        // Disable XR tracking events on blended hands so we can control them manually
+        if (m_BlendedLeftHandSkeletonDriver != null)
+        {
+            var trackingEvents = m_BlendedLeftHandSkeletonDriver.GetComponent<XRHandTrackingEvents>();
+            if (trackingEvents != null)
+            {
+                trackingEvents.enabled = false;
+                Debug.Log("Disabled XR tracking on blended left hand");
+            }
+        }
+
+        if (m_BlendedRightHandSkeletonDriver != null)
+        {
+            var trackingEvents = m_BlendedRightHandSkeletonDriver.GetComponent<XRHandTrackingEvents>();
+            if (trackingEvents != null)
+            {
+                trackingEvents.enabled = false;
+                Debug.Log("Disabled XR tracking on blended right hand");
+            }
+        }
     }
 }
