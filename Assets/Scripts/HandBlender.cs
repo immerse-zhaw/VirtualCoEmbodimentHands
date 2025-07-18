@@ -1,275 +1,286 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR.Hands;
-using System.Collections.Generic;
+using UnityEngine.XR.Hands.Processing;
 
-[RequireComponent(typeof(XRHandSkeletonDriver))]
-public class AdvancedHandBlender : MonoBehaviour
+namespace VRHands.CoEmb
 {
-    [Header("SETUP INSTRUCTIONS")]
-    [Header("1. Attach this script to your BLENDED hand GameObject")]
-    [Header("2. Set the path to find your local hand (auto-finds at runtime)")]
-    [Header("3. Drag your FOREIGN hand's XRHandSkeletonDriver below")]
-    [Space(10)]
-    
-    [Header("Local Hand Auto-Find (Runtime)")]
-    [SerializeField] string m_LocalHandPath = "RightHand(Clone)";  // Change to "LeftHand(Clone)" for left hand
-    
-    [Header("Foreign Hand (DRAG FROM SCENE)")]
-    [SerializeField] XRHandSkeletonDriver m_ForeignHandDriver;  // DRAG the foreign hand's XRHandSkeletonDriver here
-    
-    [Header("Blend Settings")]
-    [Range(0, 1)]
-    public float blendFactor = 0.5f;  // 0 = all local, 1 = all foreign
-    
-    [Header("Debug Info (Read Only)")]
-    [SerializeField] bool m_LocalHandFound = false;
-    [SerializeField] bool m_ForeignHandAssigned = false;
-    [SerializeField] bool m_IsBlending = false;
-    
-    private XRHandSkeletonDriver blendedHandDriver;
-    private XRHandTrackingEvents localHandEvents;
-    
-    private Dictionary<XRHandJointID, Pose> localJointPoses = new Dictionary<XRHandJointID, Pose>();
-    private Dictionary<XRHandJointID, Pose> foreignJointPoses = new Dictionary<XRHandJointID, Pose>();
-    private bool hasLocalData = false;
-    private bool hasForeignData = false;
-    
-    private void Awake()
+    /// <summary>
+    /// Hand processor that creates a blended hand by averaging positions between local and foreign hands.
+    /// The foreign hand remains static while the blended hand interpolates between local and foreign positions.
+    /// </summary>
+    public class HandBlender : MonoBehaviour, IXRHandProcessor
     {
-        blendedHandDriver = GetComponent<XRHandSkeletonDriver>();
-        Debug.Log($"✅ Blended hand driver found: {blendedHandDriver != null}");
-        
-        // CRITICAL: The blended hand's XRHandSkeletonDriver should have "Use XR Hand Tracking Events" UNCHECKED
-        // This must be done manually in the inspector since the property isn't accessible via script
-        Debug.LogWarning("⚠️ IMPORTANT: Make sure to UNCHECK 'Use XR Hand Tracking Events' on the blended hand's XRHandSkeletonDriver component!");
-    }
-    
-    private void Start()
-    {
-        TryFindLocalHand();
-        CheckForeignHandAssignment();
-    }
-    
-    private void Update()
-    {
-        // Keep trying to find local hand until successful
-        if (!m_LocalHandFound)
+        [Header("Hand Configuration")]
+        [SerializeField]
+        [Tooltip("The handedness to process (Right hand in this case)")]
+        private Handedness m_Handedness = Handedness.Right;
+
+        [SerializeField]
+        [Tooltip("Blend factor between local (0) and foreign (1) hands. 0.5 = 50/50 blend")]
+        [Range(0f, 1f)]
+        private float m_BlendFactor = 0.5f;
+
+        [SerializeField]
+        [Tooltip("Whether to keep the foreign hand static at its initial position")]
+        private bool m_KeepForeignHandStatic = true;
+
+        [SerializeField]
+        [Tooltip("Whether to enable the blending functionality")]
+        private bool m_EnableBlending = true;
+
+        [Header("Debug")]
+        [SerializeField]
+        [Tooltip("Enable debug logging")]
+        private bool m_EnableDebugLogging = false;
+
+        // Storage for foreign hand initial poses
+        private Dictionary<XRHandJointID, Pose> m_ForeignHandInitialPoses = new Dictionary<XRHandJointID, Pose>();
+        private bool m_ForeignHandInitialized = false;
+        private Pose m_ForeignHandRootPose = Pose.identity;
+
+        // XR Hand Subsystem reference
+        private XRHandSubsystem m_Subsystem;
+        private static readonly List<XRHandSubsystem> s_SubsystemsReuse = new List<XRHandSubsystem>();
+
+        // Temporary storage for blended joint poses
+        private Dictionary<XRHandJointID, Pose> m_BlendedJointPoses = new Dictionary<XRHandJointID, Pose>();
+
+        /// <summary>
+        /// Callback order for processing - should be early in the pipeline
+        /// </summary>
+        public int callbackOrder => 0;
+
+        /// <summary>
+        /// Blend factor between local and foreign hands
+        /// </summary>
+        public float blendFactor
         {
-            TryFindLocalHand();
+            get => m_BlendFactor;
+            set => m_BlendFactor = Mathf.Clamp01(value);
         }
-        
-        // Update debug info
-        m_ForeignHandAssigned = (m_ForeignHandDriver != null);
-        m_IsBlending = (hasLocalData && hasForeignData);
-    }
-    
-    private void CheckForeignHandAssignment()
-    {
-        if (m_ForeignHandDriver == null)
+
+        /// <summary>
+        /// Whether blending is enabled
+        /// </summary>
+        public bool enableBlending
         {
-            Debug.LogWarning("⚠️ SETUP NEEDED: Drag your Foreign Hand's XRHandSkeletonDriver to the inspector!");
+            get => m_EnableBlending;
+            set => m_EnableBlending = value;
         }
-        else
+
+        void Start()
         {
-            Debug.Log($"✅ Foreign hand driver assigned: {m_ForeignHandDriver.name}");
+            // Initialize the hand subsystem
+            InitializeHandSubsystem();
         }
-    }
-    
-    private void TryFindLocalHand()
-    {
-        // Skip if already found
-        if (m_LocalHandFound) return;
-        
-        // Look for Hand Visualizer
-        GameObject handVisualizer = GameObject.Find("Hand Visualizer");
-        if (handVisualizer == null)
+
+        void OnEnable()
         {
-            Debug.Log("⏳ Hand Visualizer not found, retrying...");
-            return;
+            InitializeHandSubsystem();
         }
-        
-        Debug.Log($"🔍 Hand Visualizer found! Looking for local hand: {m_LocalHandPath}");
-        
-        // Find local hand using the path
-        Transform localHandTransform = handVisualizer.transform.Find(m_LocalHandPath);
-        if (localHandTransform != null)
+
+        void OnDisable()
         {
-            Debug.Log($"✅ Found hand transform: {localHandTransform.name}");
-            
-            if (localHandEvents == null)
+            if (m_Subsystem != null)
             {
-                localHandEvents = localHandTransform.GetComponent<XRHandTrackingEvents>();
-                if (localHandEvents != null)
+                m_Subsystem.UnregisterProcessor(this);
+                m_Subsystem = null;
+            }
+        }
+
+        void Update()
+        {
+            // Keep checking for hand subsystem if not initialized
+            if (m_Subsystem == null || !m_Subsystem.running)
+            {
+                InitializeHandSubsystem();
+            }
+        }
+
+        /// <summary>
+        /// Initialize the hand subsystem and register this processor
+        /// </summary>
+        private void InitializeHandSubsystem()
+        {
+            if (m_Subsystem != null && m_Subsystem.running)
+                return;
+
+            SubsystemManager.GetSubsystems(s_SubsystemsReuse);
+            
+            for (int i = 0; i < s_SubsystemsReuse.Count; i++)
+            {
+                var handSubsystem = s_SubsystemsReuse[i];
+                if (handSubsystem.running)
                 {
-                    Debug.Log($"✅ SUCCESS: Found local hand tracking events at: {m_LocalHandPath}");
-                    localHandEvents.jointsUpdated.AddListener(OnLocalJointsUpdated);
-                    m_LocalHandFound = true;
+                    if (m_Subsystem != null)
+                        m_Subsystem.UnregisterProcessor(this);
+                    
+                    m_Subsystem = handSubsystem;
+                    m_Subsystem.RegisterProcessor(this);
+                    
+                    if (m_EnableDebugLogging)
+                        Debug.Log("[HandBlender] Registered with hand subsystem");
+                    
+                    break;
                 }
-                else
+            }
+        }
+
+        /// <summary>
+        /// Process joints - called by the XR Hand Subsystem
+        /// </summary>
+        public void ProcessJoints(XRHandSubsystem subsystem, XRHandSubsystem.UpdateSuccessFlags successFlags, XRHandSubsystem.UpdateType updateType)
+        {
+            if (!m_EnableBlending)
+                return;
+
+            // IMPORTANT: This HandBlender should NOT interfere with the local hand tracking
+            // It should only be used for subsystem-level blending, not transform-level blending
+            // For transform-level blending, use RuntimeHandJointBlender instead
+            
+            if (m_EnableDebugLogging && Time.frameCount % 300 == 0) // Log every 5 seconds
+            {
+                Debug.LogWarning("[HandBlender] HandBlender is running but should not interfere with local hand tracking. Consider disabling this component and using RuntimeHandJointBlender only.");
+            }
+            
+            // Disable the actual blending to prevent interference with local hand
+            return;
+            
+            // Original blending code is commented out to prevent local hand interference
+            /*
+            // Only process the specified handedness
+            XRHand targetHand = m_Handedness == Handedness.Left ? subsystem.leftHand : subsystem.rightHand;
+            
+            if (!targetHand.isTracked)
+                return;
+
+            // Initialize foreign hand poses if not done yet
+            if (!m_ForeignHandInitialized)
+            {
+                InitializeForeignHandPoses(targetHand);
+                return;
+            }
+
+            // Create blended hand data
+            CreateBlendedHand(targetHand, subsystem);
+            */
+        }
+
+        /// <summary>
+        /// Initialize the foreign hand poses (capture initial positions)
+        /// </summary>
+        private void InitializeForeignHandPoses(XRHand hand)
+        {
+            m_ForeignHandInitialPoses.Clear();
+            m_ForeignHandRootPose = hand.rootPose;
+
+            // Store initial pose for each joint
+            for (int i = 0; i < XRHandJointID.EndMarker.ToIndex(); i++)
+            {
+                var jointID = XRHandJointIDUtility.FromIndex(i);
+                var joint = hand.GetJoint(jointID);
+                
+                if (joint.TryGetPose(out Pose jointPose))
                 {
-                    Debug.LogWarning($"❌ XRHandTrackingEvents component not found on {m_LocalHandPath}");
+                    m_ForeignHandInitialPoses[jointID] = jointPose;
                 }
             }
-        }
-        else
-        {
-            Debug.LogWarning($"❌ Could not find hand transform: {m_LocalHandPath} under Hand Visualizer");
-            
-            // List all children to help debug
-            Debug.Log("📋 Available children under Hand Visualizer:");
-            for (int i = 0; i < handVisualizer.transform.childCount; i++)
-            {
-                Debug.Log($"  - {handVisualizer.transform.GetChild(i).name}");
-            }
-        }
-    }
 
-    private void OnEnable()
-    {
-        if (localHandEvents != null)
-        {
-            localHandEvents.jointsUpdated.AddListener(OnLocalJointsUpdated);
-        }
-    }
-    
-    private void OnDisable()
-    {
-        if (localHandEvents != null)
-        {
-            localHandEvents.jointsUpdated.RemoveListener(OnLocalJointsUpdated);
-        }
-    }
-    
-    private void OnLocalJointsUpdated(XRHandJointsUpdatedEventArgs args)
-    {
-        Debug.Log($"📱 Local joints updated! Processing hand data...");
-        
-        // Store local hand joint poses
-        int validJoints = 0;
-        foreach (var jointID in System.Enum.GetValues(typeof(XRHandJointID)))
-        {
-            XRHandJointID id = (XRHandJointID)jointID;
-            if (id == XRHandJointID.Invalid || id == XRHandJointID.EndMarker) continue;
+            m_ForeignHandInitialized = true;
             
-            var joint = args.hand.GetJoint(id);
-            if (joint.trackingState != XRHandJointTrackingState.None && joint.TryGetPose(out Pose pose))
-            {
-                localJointPoses[id] = pose;
-                validJoints++;
-            }
+            if (m_EnableDebugLogging)
+                Debug.Log($"[HandBlender] Initialized foreign hand poses with {m_ForeignHandInitialPoses.Count} joints");
         }
-        
-        Debug.Log($"📊 Stored {validJoints} valid local joint poses");
-        hasLocalData = true;
-        UpdateForeignJointsFromDriver();
-        BlendHands();
-    }
 
-    private void UpdateForeignJointsFromDriver()
-    {
-        if (m_ForeignHandDriver == null) 
+        /// <summary>
+        /// Create a blended hand by averaging local and foreign hand positions
+        /// </summary>
+        private void CreateBlendedHand(XRHand localHand, XRHandSubsystem subsystem)
         {
-            Debug.LogWarning("⚠️ Foreign hand driver is not assigned!");
-            return;
-        }
-        
-        Debug.Log($"🔄 Updating foreign joints from driver: {m_ForeignHandDriver.name}");
-        
-        foreignJointPoses.Clear();
-        
-        // Extract poses from foreign hand skeleton driver
-        int validForeignJoints = 0;
-        foreach (var jointRef in m_ForeignHandDriver.jointTransformReferences)
-        {
-            if (jointRef.jointTransform != null)
-            {
-                Pose pose = new Pose(jointRef.jointTransform.position, jointRef.jointTransform.rotation);
-                foreignJointPoses[jointRef.xrHandJointID] = pose;
-                validForeignJoints++;
-            }
-        }
-        
-        hasForeignData = foreignJointPoses.Count > 0;
-        Debug.Log($"📊 Extracted {validForeignJoints} foreign joint poses. Has foreign data: {hasForeignData}");
-    }
+            // If we want to keep foreign hand static, we need to create separate hands
+            // For now, we'll blend the target hand directly
+            
+            // Get current local hand pose
+            var localRootPose = localHand.rootPose;
+            
+            // Calculate blended root pose
+            var blendedRootPose = new Pose(
+                Vector3.Lerp(localRootPose.position, m_ForeignHandRootPose.position, m_BlendFactor),
+                Quaternion.Lerp(localRootPose.rotation, m_ForeignHandRootPose.rotation, m_BlendFactor)
+            );
 
-    private void BlendHands()
-    {
-        if (!hasLocalData)
-        {
-            Debug.LogWarning("⚠️ No local hand data for blending");
-            return;
-        }
-        
-        if (!hasForeignData)
-        {
-            Debug.LogWarning("⚠️ No foreign hand data for blending");
-            return;
-        }
-        
-        if (blendedHandDriver == null)
-        {
-            Debug.LogError("❌ Blended hand driver is null!");
-            return;
-        }
-        
-        Debug.Log($"🎨 Blending hands with factor: {blendFactor}");
-        
-        int blendedJoints = 0;
-        // Blend joints and apply to skeleton driver
-        foreach (var jointRef in blendedHandDriver.jointTransformReferences)
-        {
-            if (jointRef.jointTransform == null) continue;
-            
-            XRHandJointID jointID = jointRef.xrHandJointID;
-            
-            if (localJointPoses.ContainsKey(jointID) && foreignJointPoses.ContainsKey(jointID))
+            // Apply blended root pose to the hand
+            localHand.SetRootPose(blendedRootPose);
+
+            // Blend individual joints
+            BlendJointPoses(localHand);
+
+            // Update the hand in the subsystem
+            subsystem.SetCorrespondingHand(localHand);
+
+            if (m_EnableDebugLogging && Time.frameCount % 60 == 0) // Log every 60 frames
             {
-                var localPose = localJointPoses[jointID];
-                var foreignPose = foreignJointPoses[jointID];
-                
-                // Blend position and rotation
-                Vector3 blendedPosition = Vector3.Lerp(localPose.position, foreignPose.position, blendFactor);
-                Quaternion blendedRotation = Quaternion.Slerp(localPose.rotation, foreignPose.rotation, blendFactor);
-                
-                // Apply to joint transform
-                jointRef.jointTransform.position = blendedPosition;
-                jointRef.jointTransform.rotation = blendedRotation;
-                blendedJoints++;
-            }
-            else if (localJointPoses.ContainsKey(jointID))
-            {
-                // Use local pose if no foreign data
-                var localPose = localJointPoses[jointID];
-                jointRef.jointTransform.position = localPose.position;
-                jointRef.jointTransform.rotation = localPose.rotation;
-                blendedJoints++;
+                Debug.Log($"[HandBlender] Blended hand with factor {m_BlendFactor}");
             }
         }
-        
-        Debug.Log($"✅ Successfully blended {blendedJoints} joints");
-        
-        // Update root transform if available
-        if (blendedHandDriver.rootTransform != null && 
-            localJointPoses.ContainsKey(XRHandJointID.Wrist) && 
-            foreignJointPoses.ContainsKey(XRHandJointID.Wrist))
+
+        /// <summary>
+        /// Blend individual joint poses
+        /// </summary>
+        private void BlendJointPoses(XRHand localHand)
         {
-            var localWrist = localJointPoses[XRHandJointID.Wrist];
-            var foreignWrist = foreignJointPoses[XRHandJointID.Wrist];
+            // Note: Currently XRHand doesn't provide a direct way to set individual joint poses
+            // The blending is primarily happening at the root level
+            // For more advanced joint-level blending, we would need to work with the transforms
+            // after they're updated by the XRHandSkeletonDriver
             
-            blendedHandDriver.rootTransform.position = Vector3.Lerp(localWrist.position, foreignWrist.position, blendFactor);
-            blendedHandDriver.rootTransform.rotation = Quaternion.Slerp(localWrist.rotation, foreignWrist.rotation, blendFactor);
-            
-            Debug.Log("✅ Updated root transform");
+            // This is a placeholder for future joint-level blending implementation
+            // You would need to access the transform hierarchy and blend each joint's transform
         }
-    }
-    
-    // Context menu helpers for testing
-    [ContextMenu("Find Local Hand Now")]
-    public void ManualFindLocalHand()
-    {
-        m_LocalHandFound = false;
-        localHandEvents = null;
-        TryFindLocalHand();
+
+        /// <summary>
+        /// Reset the foreign hand initialization (useful for recalibration)
+        /// </summary>
+        public void ResetForeignHandInitialization()
+        {
+            m_ForeignHandInitialized = false;
+            m_ForeignHandInitialPoses.Clear();
+            
+            if (m_EnableDebugLogging)
+                Debug.Log("[HandBlender] Reset foreign hand initialization");
+        }
+
+        /// <summary>
+        /// Get the stored foreign hand pose for a specific joint
+        /// </summary>
+        public bool TryGetForeignJointPose(XRHandJointID jointID, out Pose pose)
+        {
+            return m_ForeignHandInitialPoses.TryGetValue(jointID, out pose);
+        }
+
+        /// <summary>
+        /// Get the number of initialized foreign hand joints
+        /// </summary>
+        public int GetForeignJointCount()
+        {
+            return m_ForeignHandInitialPoses.Count;
+        }
+
+        #region Editor Utilities
+#if UNITY_EDITOR
+        [ContextMenu("Reset Foreign Hand")]
+        private void ResetForeignHandEditor()
+        {
+            ResetForeignHandInitialization();
+        }
+
+        [ContextMenu("Log Foreign Hand Status")]
+        private void LogForeignHandStatus()
+        {
+            Debug.Log($"[HandBlender] Foreign hand initialized: {m_ForeignHandInitialized}, Joint count: {GetForeignJointCount()}");
+        }
+#endif
+        #endregion
     }
 }
