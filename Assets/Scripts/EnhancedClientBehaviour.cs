@@ -153,23 +153,46 @@ public class EnhancedClientBehaviour : MonoBehaviour
 
         m_StatusText.text = "[Student] Waiting for teacher ...";
         m_UdpClient?.Close();
-        m_UdpClient = new UdpClient(m_BroadcastPort);
-        m_UdpClient.EnableBroadcast = true;
-
-        Task.Run(async () =>
+        
+        try
         {
-            string message = string.Empty;
-            while (message != m_ServerMessage)
-            {
-                UdpReceiveResult result = await m_UdpClient.ReceiveAsync();
-                message = Encoding.ASCII.GetString(result.Buffer);
-                m_ServerIP = result.RemoteEndPoint.Address.ToString();
-            }
-            m_ConnectionAvailable = true;
-            m_ListeningForBroadcast = false;
-        });
+            m_UdpClient = new UdpClient(m_BroadcastPort);
+            m_UdpClient.EnableBroadcast = true;
+            
+            Debug.Log($"[EnhancedClientBehaviour] Listening for broadcasts on port {m_BroadcastPort}");
 
-        m_ListeningForBroadcast = true;
+            Task.Run(async () =>
+            {
+                try
+                {
+                    string message = string.Empty;
+                    while (message != m_ServerMessage)
+                    {
+                        UdpReceiveResult result = await m_UdpClient.ReceiveAsync();
+                        message = Encoding.ASCII.GetString(result.Buffer);
+                        m_ServerIP = result.RemoteEndPoint.Address.ToString();
+                        
+                        Debug.Log($"[EnhancedClientBehaviour] Received broadcast: '{message}' from {m_ServerIP}");
+                    }
+                    m_ConnectionAvailable = true;
+                    m_ListeningForBroadcast = false;
+                    
+                    Debug.Log($"[EnhancedClientBehaviour] Found teacher at {m_ServerIP}");
+                }
+                catch (System.Exception e)
+                {
+                    Debug.LogError($"[EnhancedClientBehaviour] Broadcast listening failed: {e.Message}");
+                    m_ListeningForBroadcast = false;
+                }
+            });
+
+            m_ListeningForBroadcast = true;
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"[EnhancedClientBehaviour] Failed to start broadcast listener: {e.Message}");
+            m_StatusText.text = "[Student] Error: Cannot listen for broadcasts. Check firewall settings.";
+        }
     }
 
     void SetIP()

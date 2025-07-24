@@ -148,15 +148,35 @@ public class EnhancedServerBehaviour : MonoBehaviour
     void BroadcastIP()
     {
         m_StatusText.text = "[Teacher] Waiting for students ...";
-        m_UdpClient = new UdpClient();
-        m_UdpClient.EnableBroadcast = true;
-        InvokeRepeating(nameof(SendBroadcast), 0f, 3f);
+        
+        try
+        {
+            m_UdpClient = new UdpClient();
+            m_UdpClient.EnableBroadcast = true;
+            InvokeRepeating(nameof(SendBroadcast), 0f, 3f);
+            
+            Debug.Log($"[EnhancedServerBehaviour] Broadcasting on port {m_BroadcastPort} every 3 seconds");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"[EnhancedServerBehaviour] Failed to start broadcast: {e.Message}");
+            m_StatusText.text = "[Teacher] Error: Failed to start broadcast. Check firewall settings.";
+        }
     }
 
     void SendBroadcast()
     {
-        byte[] data = Encoding.ASCII.GetBytes(m_ServerMessage);
-        m_UdpClient.Send(data, data.Length, new IPEndPoint(IPAddress.Broadcast, m_BroadcastPort));
+        try
+        {
+            byte[] data = Encoding.ASCII.GetBytes(m_ServerMessage);
+            m_UdpClient.Send(data, data.Length, new IPEndPoint(IPAddress.Broadcast, m_BroadcastPort));
+            
+            Debug.Log($"[EnhancedServerBehaviour] Sent broadcast: '{m_ServerMessage}' on port {m_BroadcastPort}");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"[EnhancedServerBehaviour] Broadcast failed: {e.Message}");
+        }
     }
 
     /// <summary>

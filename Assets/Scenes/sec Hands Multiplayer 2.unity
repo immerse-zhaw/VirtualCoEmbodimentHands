@@ -20389,6 +20389,10 @@ PrefabInstance:
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[1].m_MethodName
       value: SetActive
       objectReference: {fileID: 0}
+    - target: {fileID: 396066593497351446, guid: 3b0925b2eec90ae48b1825ef02f07cf0, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 656454419124033201, guid: 3b0925b2eec90ae48b1825ef02f07cf0, type: 3}
       propertyPath: m_IsActive
       value: 1

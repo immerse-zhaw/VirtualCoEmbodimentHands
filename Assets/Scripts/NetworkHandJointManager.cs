@@ -28,8 +28,8 @@ public class NetworkHandJointManager : MonoBehaviour
 
     [Header("Network Settings")]
     [SerializeField] private string m_ServerMessage = "VR_Hand_CoEmb_Server";
-    [SerializeField] private ushort m_BroadcastPort = 54321;
-    [SerializeField] private ushort m_ServerPort = 12345;
+    [SerializeField] private ushort m_BroadcastPort = 8888;  // Changed to lower, more reliable port
+    [SerializeField] private ushort m_ServerPort = 7777;     // Changed to common Unity networking port
     [SerializeField] private bool m_UseHandJointSync = true;
 
     [Header("Debug")]
@@ -98,7 +98,7 @@ public class NetworkHandJointManager : MonoBehaviour
             return;
 
         if (m_EnableDebugLogging)
-            Debug.Log("[NetworkHandJointManager] Starting as Teacher");
+            Debug.Log($"[NetworkHandJointManager] Starting as Teacher on ports {m_ServerPort} (TCP) / {m_BroadcastPort} (UDP)");
 
         // Disable student controls
         if (m_StudentButton != null)
@@ -109,16 +109,26 @@ public class NetworkHandJointManager : MonoBehaviour
         // Initialize server
         if (m_ServerBehaviour != null)
         {
-            m_ServerBehaviour.Initialize(
-                m_StatusText, 
-                m_ServerMessage, 
-                m_BroadcastPort, 
-                m_ServerPort, 
-                m_ServerAddressText,
-                m_LegacyDataSync,
-                m_HandJointDataSync,
-                m_UseHandJointSync
-            );
+            try
+            {
+                m_ServerBehaviour.Initialize(
+                    m_StatusText, 
+                    m_ServerMessage, 
+                    m_BroadcastPort, 
+                    m_ServerPort, 
+                    m_ServerAddressText,
+                    m_LegacyDataSync,
+                    m_HandJointDataSync,
+                    m_UseHandJointSync
+                );
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"[NetworkHandJointManager] Failed to initialize server: {e.Message}");
+                if (m_StatusText != null)
+                    m_StatusText.text = $"[Teacher] Error: {e.Message}";
+                return;
+            }
         }
         else
         {
