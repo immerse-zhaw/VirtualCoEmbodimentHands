@@ -14,7 +14,9 @@ namespace VRHands.CoEmb
         [Header("Hand Configuration")]
         [SerializeField]
         [Tooltip("The handedness to process (Right hand in this case)")]
+#pragma warning disable CS0414 // Field assigned but never used - may be used when blending is re-enabled
         private Handedness m_Handedness = Handedness.Right;
+#pragma warning restore CS0414
 
         [SerializeField]
         [Tooltip("Blend factor between local (0) and foreign (1) hands. 0.5 = 50/50 blend")]
@@ -23,7 +25,9 @@ namespace VRHands.CoEmb
 
         [SerializeField]
         [Tooltip("Whether to keep the foreign hand static at its initial position")]
+#pragma warning disable CS0414 // Field assigned but never used - may be used when blending is re-enabled
         private bool m_KeepForeignHandStatic = true;
+#pragma warning restore CS0414
 
         [SerializeField]
         [Tooltip("Whether to enable the blending functionality")]

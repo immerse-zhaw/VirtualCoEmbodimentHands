@@ -2299,7 +2299,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6598815579406187037, guid: 18ddb545287c546e19cc77dc9fbb2189, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -3858,7 +3858,7 @@ GameObject:
   - component: {fileID: 784601958}
   - component: {fileID: 784601961}
   m_Layer: 0
-  m_Name: ForeignRightArm
+  m_Name: ForeignRightHand
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -9764,7 +9764,7 @@ GameObject:
   - component: {fileID: 1893882488}
   - component: {fileID: 1893882490}
   m_Layer: 0
-  m_Name: BlendedRightArm
+  m_Name: BlendedRightHand
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

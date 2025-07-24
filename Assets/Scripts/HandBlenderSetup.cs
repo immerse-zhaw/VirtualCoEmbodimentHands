@@ -24,7 +24,7 @@ namespace VRHands.CoEmb
         [Header("Configuration")]
         [SerializeField]
         [Tooltip("The handedness to configure")]
-        private Handedness m_Handedness = Handedness.Right;
+        private UnityEngine.XR.Hands.Handedness m_Handedness = UnityEngine.XR.Hands.Handedness.Right;
 
         [SerializeField]
         [Tooltip("Initial blend factor")]
@@ -37,7 +37,7 @@ namespace VRHands.CoEmb
 
         // Component references
         private HandBlender m_HandBlender;
-        private HandJointBlender m_HandJointBlender;
+        private RuntimeHandJointBlender m_RuntimeHandJointBlender;
 
         void Start()
         {
@@ -64,8 +64,8 @@ namespace VRHands.CoEmb
             // Setup HandBlender component
             SetupHandBlender();
 
-            // Setup HandJointBlender component
-            SetupHandJointBlender();
+            // Setup RuntimeHandJointBlender component
+            SetupRuntimeHandJointBlender();
 
             // Configure hand tracking events
             ConfigureHandTrackingEvents();
@@ -90,14 +90,14 @@ namespace VRHands.CoEmb
         }
 
         /// <summary>
-        /// Setup the HandJointBlender component
+        /// Setup the RuntimeHandJointBlender component
         /// </summary>
-        private void SetupHandJointBlender()
+        private void SetupRuntimeHandJointBlender()
         {
-            m_HandJointBlender = GetComponent<HandJointBlender>();
-            if (m_HandJointBlender == null)
+            m_RuntimeHandJointBlender = GetComponent<RuntimeHandJointBlender>();
+            if (m_RuntimeHandJointBlender == null)
             {
-                m_HandJointBlender = gameObject.AddComponent<HandJointBlender>();
+                m_RuntimeHandJointBlender = gameObject.AddComponent<RuntimeHandJointBlender>();
             }
 
             // Find and assign skeleton drivers
@@ -108,13 +108,13 @@ namespace VRHands.CoEmb
             if (localSkeletonDriver != null && foreignSkeletonDriver != null && blendedSkeletonDriver != null)
             {
                 // Use reflection to set private fields since they might not have public setters
-                SetPrivateField(m_HandJointBlender, "m_LocalHandSkeletonDriver", localSkeletonDriver);
-                SetPrivateField(m_HandJointBlender, "m_ForeignHandSkeletonDriver", foreignSkeletonDriver);
-                SetPrivateField(m_HandJointBlender, "m_BlendedHandSkeletonDriver", blendedSkeletonDriver);
+                SetPrivateField(m_RuntimeHandJointBlender, "m_LocalHandSkeletonDriver", localSkeletonDriver);
+                SetPrivateField(m_RuntimeHandJointBlender, "m_ForeignHandSkeletonDriver", foreignSkeletonDriver);
+                SetPrivateField(m_RuntimeHandJointBlender, "m_BlendedHandSkeletonDriver", blendedSkeletonDriver);
 
                 // Configure settings
-                m_HandJointBlender.blendFactor = m_InitialBlendFactor;
-                m_HandJointBlender.enableJointBlending = true;
+                m_RuntimeHandJointBlender.blendFactor = m_InitialBlendFactor;
+                m_RuntimeHandJointBlender.enableJointBlending = true;
             }
             else
             {
@@ -176,8 +176,8 @@ namespace VRHands.CoEmb
             if (m_HandBlender != null)
                 m_HandBlender.blendFactor = m_InitialBlendFactor;
             
-            if (m_HandJointBlender != null)
-                m_HandJointBlender.blendFactor = m_InitialBlendFactor;
+            if (m_RuntimeHandJointBlender != null)
+                m_RuntimeHandJointBlender.blendFactor = m_InitialBlendFactor;
         }
 
         /// <summary>
@@ -188,8 +188,8 @@ namespace VRHands.CoEmb
             if (m_HandBlender != null)
                 m_HandBlender.enableBlending = enabled;
             
-            if (m_HandJointBlender != null)
-                m_HandJointBlender.enableJointBlending = enabled;
+            if (m_RuntimeHandJointBlender != null)
+                m_RuntimeHandJointBlender.enableJointBlending = enabled;
         }
 
         /// <summary>
@@ -200,8 +200,8 @@ namespace VRHands.CoEmb
             if (m_HandBlender != null)
                 m_HandBlender.ResetForeignHandInitialization();
             
-            if (m_HandJointBlender != null)
-                m_HandJointBlender.ResetForeignHandInitialization();
+            if (m_RuntimeHandJointBlender != null)
+                m_RuntimeHandJointBlender.ResetForeignHandInitialization();
         }
 
         /// <summary>

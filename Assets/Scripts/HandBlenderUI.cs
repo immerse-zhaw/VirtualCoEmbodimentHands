@@ -59,7 +59,7 @@ namespace VRHands.CoEmb
             // Find HandBlenderSetup if not assigned
             if (m_HandBlenderSetup == null)
             {
-                m_HandBlenderSetup = FindObjectOfType<HandBlenderSetup>();
+                m_HandBlenderSetup = FindFirstObjectByType<HandBlenderSetup>();
             }
 
             // Setup slider

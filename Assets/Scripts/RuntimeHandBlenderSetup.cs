@@ -151,14 +151,14 @@ namespace VRHands.CoEmb
             if (m_Handedness == Handedness.Left)
             {
                 m_LocalHandNamePattern = "LeftHand(Clone)";
-                m_ForeignHandNamePattern = "ForeignLeftArm";
-                m_BlendedHandNamePattern = "BlendedLeftArm";
+                m_ForeignHandNamePattern = "ForeignLeftHand";
+                m_BlendedHandNamePattern = "BlendedLeftHand";
             }
             else
             {
                 m_LocalHandNamePattern = "RightHand(Clone)";
-                m_ForeignHandNamePattern = "ForeignRightArm";
-                m_BlendedHandNamePattern = "BlendedRightArm";
+                m_ForeignHandNamePattern = "ForeignRightHand";
+                m_BlendedHandNamePattern = "BlendedRightHand";
             }
         }
 
@@ -222,7 +222,7 @@ namespace VRHands.CoEmb
         /// </summary>
         private GameObject FindGameObjectByName(string namePattern)
         {
-            GameObject[] allObjects = FindObjectsOfType<GameObject>();
+            GameObject[] allObjects = FindObjectsByType<GameObject>(FindObjectsSortMode.None);
             
             if (m_EnableDebugLogging)
             {
@@ -560,7 +560,7 @@ namespace VRHands.CoEmb
         [ContextMenu("List All Hand Objects")]
         private void ListAllHandObjects()
         {
-            GameObject[] allObjects = FindObjectsOfType<GameObject>();
+            GameObject[] allObjects = FindObjectsByType<GameObject>(FindObjectsSortMode.None);
             List<string> handObjects = new List<string>();
             
             foreach (GameObject obj in allObjects)

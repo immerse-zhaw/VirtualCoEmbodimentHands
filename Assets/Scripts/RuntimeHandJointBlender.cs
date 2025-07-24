@@ -8,6 +8,12 @@ namespace VRHands.CoEmb
     /// <summary>
     /// Runtime version of HandJointBlender that works with dynamically found hand objects
     /// This version automatically finds skeleton drivers and joint transforms at runtime
+    /// 
+    /// BLENDING MODES:
+    /// - Rotation-Only Blending (default): Blends wrist position/rotation for hand placement, 
+    ///   then only rotations for finger joints. This preserves hand structure and prevents deformation.
+    /// - Legacy Position+Rotation Blending: Blends both position and rotation for all joints.
+    ///   Can cause hand deformation when hands are in different orientations.
     /// </summary>
     public class RuntimeHandJointBlender : MonoBehaviour
     {
@@ -24,6 +30,10 @@ namespace VRHands.CoEmb
         [SerializeField]
         [Tooltip("Whether to enable joint-level blending")]
         private bool m_EnableJointBlending = true;
+
+        [SerializeField]
+        [Tooltip("Use rotation-only blending to preserve hand structure (recommended). When false, uses position+rotation blending which can cause deformation.")]
+        private bool m_UseRotationOnlyBlending = true;
 
         [SerializeField]
         [Tooltip("Delay before initializing foreign hand poses (seconds)")]
@@ -80,6 +90,15 @@ namespace VRHands.CoEmb
         }
 
         /// <summary>
+        /// Whether to use rotation-only blending to preserve hand structure
+        /// </summary>
+        public bool useRotationOnlyBlending
+        {
+            get => m_UseRotationOnlyBlending;
+            set => m_UseRotationOnlyBlending = value;
+        }
+
+        /// <summary>
         /// Set hand objects and initialize the system
         /// </summary>
         public void SetHandObjects(GameObject localHand, GameObject foreignHand, GameObject blendedHand)
@@ -99,6 +118,14 @@ namespace VRHands.CoEmb
 
             // Start initialization process
             m_InitializationCoroutine = StartCoroutine(InitializeSystem());
+        }
+        
+        /// <summary>
+        /// Get current hand objects for external systems like HandJointDataSync
+        /// </summary>
+        public (GameObject local, GameObject foreign, GameObject blended) GetCurrentHandObjects()
+        {
+            return (m_LocalHandObject, m_ForeignHandObject, m_BlendedHandObject);
         }
 
         /// <summary>
@@ -318,6 +345,134 @@ namespace VRHands.CoEmb
         /// </summary>
         private void BlendTransformsForBlendedHand()
         {
+            if (m_UseRotationOnlyBlending)
+            {
+                // New approach: Blend wrist position/rotation, then only rotations for other joints
+                // This preserves hand structure and prevents deformation
+                BlendWristTransform();
+                BlendJointRotations();
+            }
+            else
+            {
+                // Legacy approach: Blend both position and rotation for all joints
+                // This can cause hand deformation when hands are in different orientations
+                BlendTransformsLegacy();
+            }
+        }
+
+        /// <summary>
+        /// Blend the wrist transform which controls overall hand position and orientation
+        /// </summary>
+        private void BlendWristTransform()
+        {
+            var wristID = XRHandJointID.Wrist;
+            
+            if (!m_BlendedJointTransforms.TryGetValue(wristID, out Transform blendedWrist) || blendedWrist == null)
+                return;
+
+            // Get local wrist transform
+            Vector3 localPosition = Vector3.zero;
+            Quaternion localRotation = Quaternion.identity;
+            bool hasLocalWrist = false;
+
+            if (m_LocalJointTransforms.TryGetValue(wristID, out Transform localWrist) && localWrist != null)
+            {
+                localPosition = localWrist.position;
+                localRotation = localWrist.rotation;
+                hasLocalWrist = true;
+            }
+
+            // Get foreign wrist CURRENT transform (not initial pose)
+            Vector3 foreignPosition = Vector3.zero;
+            Quaternion foreignRotation = Quaternion.identity;
+            bool hasForeignWrist = false;
+
+            if (m_ForeignJointTransforms.TryGetValue(wristID, out Transform foreignWrist) && foreignWrist != null)
+            {
+                foreignPosition = foreignWrist.position;
+                foreignRotation = foreignWrist.rotation;
+                hasForeignWrist = true;
+            }
+
+            // Blend wrist position and rotation (this controls overall hand placement)
+            if (hasLocalWrist && hasForeignWrist)
+            {
+                Vector3 blendedPosition = Vector3.Lerp(localPosition, foreignPosition, m_BlendFactor);
+                Quaternion blendedRotation = Quaternion.Lerp(localRotation, foreignRotation, m_BlendFactor);
+
+                blendedWrist.position = blendedPosition;
+                blendedWrist.rotation = blendedRotation;
+            }
+            else if (hasLocalWrist)
+            {
+                blendedWrist.position = localPosition;
+                blendedWrist.rotation = localRotation;
+            }
+            else if (hasForeignWrist)
+            {
+                blendedWrist.position = foreignPosition;
+                blendedWrist.rotation = foreignRotation;
+            }
+        }
+
+        /// <summary>
+        /// Blend rotations for all non-wrist joints to preserve hand structure
+        /// </summary>
+        private void BlendJointRotations()
+        {
+            foreach (var kvp in m_BlendedJointTransforms)
+            {
+                var jointID = kvp.Key;
+                var blendedTransform = kvp.Value;
+
+                // Skip wrist - already handled separately
+                if (jointID == XRHandJointID.Wrist || blendedTransform == null)
+                    continue;
+
+                // Get local joint rotation
+                Quaternion localRotation = Quaternion.identity;
+                bool hasLocalTransform = false;
+
+                if (m_LocalJointTransforms.TryGetValue(jointID, out Transform localTransform) && localTransform != null)
+                {
+                    localRotation = localTransform.rotation;
+                    hasLocalTransform = true;
+                }
+
+                // Get foreign joint CURRENT rotation (not initial pose)
+                Quaternion foreignRotation = Quaternion.identity;
+                bool hasForeignTransform = false;
+
+                if (m_ForeignJointTransforms.TryGetValue(jointID, out Transform foreignTransform) && foreignTransform != null)
+                {
+                    foreignRotation = foreignTransform.rotation;
+                    hasForeignTransform = true;
+                }
+
+                // ONLY blend rotations for non-wrist joints - positions are driven by parent hierarchy
+                if (hasLocalTransform && hasForeignTransform)
+                {
+                    Quaternion blendedRotation = Quaternion.Lerp(localRotation, foreignRotation, m_BlendFactor);
+                    blendedTransform.rotation = blendedRotation;
+                    // Position is NOT set - it should be driven by the transform hierarchy
+                }
+                else if (hasLocalTransform)
+                {
+                    blendedTransform.rotation = localRotation;
+                }
+                else if (hasForeignTransform)
+                {
+                    blendedTransform.rotation = foreignRotation;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Legacy blending method that blends both position and rotation for all joints
+        /// Can cause hand deformation when hands are in different orientations
+        /// </summary>
+        private void BlendTransformsLegacy()
+        {
             foreach (var kvp in m_BlendedJointTransforms)
             {
                 var jointID = kvp.Key;
@@ -425,6 +580,68 @@ namespace VRHands.CoEmb
             return (m_LocalJointTransforms.Count, m_ForeignJointTransforms.Count, m_BlendedJointTransforms.Count);
         }
 
+        /// <summary>
+        /// Set foreign hand data from network (for use with HandJointDataSync)
+        /// </summary>
+        public void SetForeignHandData(Dictionary<XRHandJointID, (Vector3 position, Quaternion rotation)> jointData)
+        {
+            if (!m_SystemInitialized || jointData == null)
+                return;
+
+            // Apply the received joint data to foreign hand transforms
+            foreach (var kvp in jointData)
+            {
+                var jointID = kvp.Key;
+                var (position, rotation) = kvp.Value;
+
+                if (m_ForeignJointTransforms.TryGetValue(jointID, out Transform foreignTransform) && foreignTransform != null)
+                {
+                    foreignTransform.position = position;
+                    foreignTransform.rotation = rotation;
+                }
+            }
+
+            // Update initial poses if not yet initialized
+            if (!m_ForeignHandInitialized)
+            {
+                m_ForeignHandInitialPoses.Clear();
+                foreach (var kvp in jointData)
+                {
+                    var jointID = kvp.Key;
+                    var (position, rotation) = kvp.Value;
+                    m_ForeignHandInitialPoses[jointID] = new Pose(position, rotation);
+                }
+                m_ForeignHandInitialized = true;
+
+                if (m_EnableDebugLogging)
+                    Debug.Log($"[RuntimeHandJointBlender] Initialized foreign hand from network data with {m_ForeignHandInitialPoses.Count} joints");
+            }
+        }
+
+        /// <summary>
+        /// Get current local hand joint data (for network transmission)
+        /// </summary>
+        public Dictionary<XRHandJointID, (Vector3 position, Quaternion rotation)> GetLocalHandJointData()
+        {
+            var jointData = new Dictionary<XRHandJointID, (Vector3 position, Quaternion rotation)>();
+
+            if (!m_SystemInitialized)
+                return jointData;
+
+            foreach (var kvp in m_LocalJointTransforms)
+            {
+                var jointID = kvp.Key;
+                var transform = kvp.Value;
+
+                if (transform != null)
+                {
+                    jointData[jointID] = (transform.position, transform.rotation);
+                }
+            }
+
+            return jointData;
+        }
+
         #region Debug Visualization
         void OnDrawGizmos()
         {
@@ -486,6 +703,7 @@ namespace VRHands.CoEmb
             Debug.Log($"  Foreign poses: {GetForeignJointCount()}");
             Debug.Log($"  Freeze Foreign Hand: {m_FreezeForeignHand}");
             Debug.Log($"  Blend Factor: {m_BlendFactor}");
+            Debug.Log($"  Use Rotation-Only Blending: {m_UseRotationOnlyBlending}");
         }
 
         [ContextMenu("Test Blending")]
@@ -497,6 +715,8 @@ namespace VRHands.CoEmb
                 return;
             }
 
+            Debug.Log($"[RuntimeHandJointBlender] Testing blending with {(m_UseRotationOnlyBlending ? "rotation-only" : "position+rotation")} mode");
+
             // Test with a specific joint (wrist)
             var wristID = XRHandJointID.Wrist;
             
@@ -505,17 +725,26 @@ namespace VRHands.CoEmb
             bool hasBlended = m_BlendedJointTransforms.TryGetValue(wristID, out Transform blendedTransform);
 
             Debug.Log($"[RuntimeHandJointBlender] Wrist Joint Test:");
-            Debug.Log($"  Local: {(hasLocal ? $"Position: {localTransform.position}" : "NOT FOUND")}");
-            Debug.Log($"  Foreign: {(hasForeign ? $"Position: {foreignTransform.position}" : "NOT FOUND")}");
-            Debug.Log($"  Blended: {(hasBlended ? $"Position: {blendedTransform.position}" : "NOT FOUND")}");
+            Debug.Log($"  Local: {(hasLocal ? $"Position: {localTransform.position}, Rotation: {localTransform.rotation.eulerAngles}" : "NOT FOUND")}");
+            Debug.Log($"  Foreign: {(hasForeign ? $"Position: {foreignTransform.position}, Rotation: {foreignTransform.rotation.eulerAngles}" : "NOT FOUND")}");
+            Debug.Log($"  Blended: {(hasBlended ? $"Position: {blendedTransform.position}, Rotation: {blendedTransform.rotation.eulerAngles}" : "NOT FOUND")}");
             
             if (hasLocal && hasForeign && hasBlended)
             {
-                var expectedBlended = Vector3.Lerp(localTransform.position, foreignTransform.position, m_BlendFactor);
-                Debug.Log($"  Expected Blended: {expectedBlended}");
-                Debug.Log($"  Current Blended: {blendedTransform.position}");
-                Debug.Log($"  Difference: {Vector3.Distance(expectedBlended, blendedTransform.position)}");
+                var expectedBlendedPos = Vector3.Lerp(localTransform.position, foreignTransform.position, m_BlendFactor);
+                var expectedBlendedRot = Quaternion.Lerp(localTransform.rotation, foreignTransform.rotation, m_BlendFactor);
+                Debug.Log($"  Expected Blended Position: {expectedBlendedPos}");
+                Debug.Log($"  Expected Blended Rotation: {expectedBlendedRot.eulerAngles}");
+                Debug.Log($"  Position Difference: {Vector3.Distance(expectedBlendedPos, blendedTransform.position)}");
+                Debug.Log($"  Rotation Difference: {Quaternion.Angle(expectedBlendedRot, blendedTransform.rotation)} degrees");
             }
+        }
+
+        [ContextMenu("Toggle Blending Mode")]
+        private void ToggleBlendingModeEditor()
+        {
+            m_UseRotationOnlyBlending = !m_UseRotationOnlyBlending;
+            Debug.Log($"[RuntimeHandJointBlender] Switched to {(m_UseRotationOnlyBlending ? "rotation-only" : "position+rotation")} blending mode");
         }
 #endif
         #endregion
