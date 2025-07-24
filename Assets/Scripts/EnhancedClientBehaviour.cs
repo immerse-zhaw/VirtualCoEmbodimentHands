@@ -33,6 +33,9 @@ public class EnhancedClientBehaviour : MonoBehaviour
 
     bool m_ListeningForBroadcast = false;
     bool m_ConnectionAvailable = false;
+    bool m_IsDestroyed = false;
+    float m_ConnectionTimeout = 10f; // 10 second timeout
+    float m_ConnectionStartTime;
 
     public void Initialize(TMP_Text text, string message, ushort broadcastPort, ushort serverPort, TMP_InputField ipMask, Button ConnectButton,
                           DataSync legacySync = null, HandJointDataSync handJointSync = null, bool useHandJointSync = true)
@@ -79,6 +82,18 @@ public class EnhancedClientBehaviour : MonoBehaviour
             Connect();
             m_ConnectionAvailable = false;
         }
+        else
+        {
+            // Check for connection timeout
+            if (Time.time - m_ConnectionStartTime > m_ConnectionTimeout)
+            {
+                Debug.LogWarning($"[EnhancedClientBehaviour] Connection timeout after {m_ConnectionTimeout} seconds");
+                m_StatusText.text = "[Student] Connection timeout. Retrying...";
+                m_Connection = default;
+                ListenForBroadcast();
+                return;
+            }
+        }
 
         NetworkEvent.Type cmd;
         while ((cmd = m_Connection.PopEvent(m_Driver, out DataStreamReader stream)) != NetworkEvent.Type.Empty)
@@ -123,6 +138,9 @@ public class EnhancedClientBehaviour : MonoBehaviour
 
     void OnDestroy()
     {
+        m_IsDestroyed = true;
+        m_ListeningForBroadcast = false;
+        
         if (m_Driver.IsCreated)
         {
             m_Driver.Dispose();
@@ -132,21 +150,31 @@ public class EnhancedClientBehaviour : MonoBehaviour
 
     void Connect()
     {
+        if (string.IsNullOrEmpty(m_ServerIP))
+        {
+            m_StatusText.text = "[Student] Error: No server IP available.";
+            Debug.LogWarning("[EnhancedClientBehaviour] No server IP set for connection");
+            return;
+        }
+
         var endpoint = NetworkEndpoint.Parse(m_ServerIP, m_ServerPort);
         if (!endpoint.IsValid)
         {
             m_StatusText.text = "[Student] Error: Invalid IP address.";
+            Debug.LogError($"[EnhancedClientBehaviour] Invalid endpoint: {m_ServerIP}:{m_ServerPort}");
             return;
         }
 
         m_Connection = m_Driver.Connect(endpoint);
-
+        m_ConnectionStartTime = Time.time; // Start timeout timer
+        
+        Debug.Log($"[EnhancedClientBehaviour] Attempting connection to {m_ServerIP}:{m_ServerPort}");
         m_StatusText.text = "[Student] Connecting to teacher at " + m_ServerIP + ":" + m_ServerPort;
     }
 
     void ListenForBroadcast()
     {
-        if (m_ListeningForBroadcast)
+        if (m_ListeningForBroadcast || m_IsDestroyed)
         {
             return;
         }
@@ -163,25 +191,45 @@ public class EnhancedClientBehaviour : MonoBehaviour
 
             Task.Run(async () =>
             {
+                UdpClient localUdpClient = m_UdpClient; // Cache reference to avoid disposed object access
                 try
                 {
                     string message = string.Empty;
-                    while (message != m_ServerMessage)
+                    while (message != m_ServerMessage && !m_IsDestroyed && localUdpClient != null)
                     {
-                        UdpReceiveResult result = await m_UdpClient.ReceiveAsync();
+                        if (m_IsDestroyed) break;
+                        
+                        UdpReceiveResult result = await localUdpClient.ReceiveAsync();
                         message = Encoding.ASCII.GetString(result.Buffer);
                         m_ServerIP = result.RemoteEndPoint.Address.ToString();
                         
                         Debug.Log($"[EnhancedClientBehaviour] Received broadcast: '{message}' from {m_ServerIP}");
+                        
+                        if (message == m_ServerMessage)
+                        {
+                            Debug.Log($"[EnhancedClientBehaviour] Found teacher at {m_ServerIP}");
+                            m_ConnectionAvailable = true;
+                            break;
+                        }
                     }
-                    m_ConnectionAvailable = true;
-                    m_ListeningForBroadcast = false;
-                    
-                    Debug.Log($"[EnhancedClientBehaviour] Found teacher at {m_ServerIP}");
+                }
+                catch (System.ObjectDisposedException)
+                {
+                    // This is normal when Unity is shutting down
+                    if (!m_IsDestroyed)
+                    {
+                        Debug.LogWarning("[EnhancedClientBehaviour] UDP client was disposed during broadcast listening");
+                    }
                 }
                 catch (System.Exception e)
                 {
-                    Debug.LogError($"[EnhancedClientBehaviour] Broadcast listening failed: {e.Message}");
+                    if (!m_IsDestroyed)
+                    {
+                        Debug.LogError($"[EnhancedClientBehaviour] Broadcast listening failed: {e.Message}");
+                    }
+                }
+                finally
+                {
                     m_ListeningForBroadcast = false;
                 }
             });
@@ -192,13 +240,49 @@ public class EnhancedClientBehaviour : MonoBehaviour
         {
             Debug.LogError($"[EnhancedClientBehaviour] Failed to start broadcast listener: {e.Message}");
             m_StatusText.text = "[Student] Error: Cannot listen for broadcasts. Check firewall settings.";
+            m_ListeningForBroadcast = false;
         }
     }
 
     void SetIP()
     {
-        m_ServerIP = m_IPMask.text;
+        if (string.IsNullOrEmpty(m_IPMask.text))
+        {
+            Debug.LogWarning("[EnhancedClientBehaviour] IP mask is empty");
+            m_StatusText.text = "[Student] Error: Please enter a valid IP address.";
+            return;
+        }
+        
+        m_ServerIP = m_IPMask.text.Trim();
         m_ConnectionAvailable = true;
+        
+        Debug.Log($"[EnhancedClientBehaviour] Manual IP set to: {m_ServerIP}");
+        
+        // Stop broadcast listening when manually connecting
+        m_ListeningForBroadcast = false;
+        m_UdpClient?.Close();
+    }
+
+    /// <summary>
+    /// Force retry connection (useful for debugging)
+    /// </summary>
+    [ContextMenu("Retry Connection")]
+    public void RetryConnection()
+    {
+        Debug.Log("[EnhancedClientBehaviour] Manual connection retry initiated");
+        
+        m_Connection = default;
+        m_ConnectionAvailable = false;
+        m_ListeningForBroadcast = false;
+        
+        if (!string.IsNullOrEmpty(m_ServerIP))
+        {
+            m_ConnectionAvailable = true;
+        }
+        else
+        {
+            ListenForBroadcast();
+        }
     }
 
     /// <summary>
@@ -220,7 +304,11 @@ public class EnhancedClientBehaviour : MonoBehaviour
             (m_HandJointDataSync != null ? m_HandJointDataSync.GetDebugInfo() : "HandJointDataSync not set") :
             "Using Legacy DataSync";
             
-        return $"Connected: {m_Connection.IsCreated}, SyncMode: {(m_UseHandJointSync ? "HandJoint" : "Legacy")}, {syncInfo}";
+        string connectionInfo = m_Connection.IsCreated ? "Connected" : "Not Connected";
+        string serverInfo = !string.IsNullOrEmpty(m_ServerIP) ? $"Server: {m_ServerIP}:{m_ServerPort}" : "No server IP";
+        string broadcastInfo = m_ListeningForBroadcast ? "Listening for broadcasts" : "Not listening";
+        
+        return $"{connectionInfo}, {serverInfo}, {broadcastInfo}, SyncMode: {(m_UseHandJointSync ? "HandJoint" : "Legacy")}, {syncInfo}";
     }
 
 #if UNITY_EDITOR
