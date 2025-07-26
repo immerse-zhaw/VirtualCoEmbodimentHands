@@ -180,16 +180,18 @@ public class RoleSelector : MonoBehaviour
         m_TeacherButton.gameObject.SetActive(false);
         m_StudentButton.gameObject.SetActive(false);
         m_ServerAddressText.gameObject.SetActive(true);
+        m_RatioSlider.gameObject.SetActive(true);
+        m_RatioSlider.interactable = true;
         
         m_HandDataSync.SetTeacher();
 
-        // Teacher sees: LOCAL (their natural hands) only
+        // Teacher sees: LOCAL + BLENDED + FOREIGN (to see student's hands too)
         if (m_LocalLeftHand != null) m_LocalLeftHand.SetActive(true);
         if (m_LocalRightHand != null) m_LocalRightHand.SetActive(true);
-        if (m_BlendedLeftHand != null) m_BlendedLeftHand.SetActive(false);
-        if (m_BlendedRightHand != null) m_BlendedRightHand.SetActive(false);
-        if (m_ForeignLeftHand != null) m_ForeignLeftHand.SetActive(false);
-        if (m_ForeignRightHand != null) m_ForeignRightHand.SetActive(false);
+        if (m_BlendedLeftHand != null) m_BlendedLeftHand.SetActive(true);
+        if (m_BlendedRightHand != null) m_BlendedRightHand.SetActive(true);
+        if (m_ForeignLeftHand != null) m_ForeignLeftHand.SetActive(true);
+        if (m_ForeignRightHand != null) m_ForeignRightHand.SetActive(true);
 
         var server = gameObject.AddComponent<ServerBehaviour>();
         server.Initialize(m_StatusText, m_HandDataSync, m_ServerMessage, m_BroadcastPort, m_ServerPort, m_ServerAddressText);

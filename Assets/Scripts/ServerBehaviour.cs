@@ -97,6 +97,12 @@ public class ServerBehaviour : MonoBehaviour
                     m_Connections[i] = default;
                     break;
                 }
+                else if (command == NetworkEvent.Type.Data)
+                {
+                    // Receive hand data from student and apply it to foreign hands
+                    Debug.Log("[ServerBehaviour] Received hand data from student");
+                    m_HandDataSync.ReadHandData(stream);
+                }
             }
             
             // Send hand data if system is ready

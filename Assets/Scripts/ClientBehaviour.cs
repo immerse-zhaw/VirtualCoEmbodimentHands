@@ -72,6 +72,7 @@ public class ClientBehaviour : MonoBehaviour
             }
             else if (cmd == NetworkEvent.Type.Data)
             {
+                Debug.Log("[ClientBehaviour] Received hand data from teacher");
                 m_HandDataSync.ReadHandData(stream);
             }
             else if (cmd == NetworkEvent.Type.Disconnect)
@@ -83,6 +84,12 @@ public class ClientBehaviour : MonoBehaviour
                 ListenForBroadcast();
                 return;
             }
+        }
+        
+        // Send student's hand data to teacher if connected and system is ready
+        if (m_Connection.IsCreated && m_HandDataSync.IsSystemReady())
+        {
+            m_HandDataSync.SendHandData(m_Driver, m_Connection);
         }
     }
 

@@ -467,7 +467,11 @@ namespace VRHands.CoEmb
         public void SendHandData(NetworkDriver driver, NetworkConnection connection)
         {
             if (!m_SystemInitialized)
+            {
+                if (m_EnableDebugLogging && Time.frameCount % 120 == 0) // Log every 2 seconds
+                    Debug.LogWarning("[HandJointDataSync] Cannot send data - system not initialized");
                 return;
+            }
 
             var packet = new HandNetworkPacket(Time.time);
 
@@ -490,9 +494,10 @@ namespace VRHands.CoEmb
             HandDataSerializer.WriteHandPacket(ref writer, packet);
             driver.EndSend(writer);
 
-            if (m_EnableDebugLogging && Time.frameCount % 60 == 0) // Log every 60 frames
+            if (m_EnableDebugLogging && Time.frameCount % 120 == 0) // Log every 2 seconds
             {
-                Debug.Log($"[HandJointDataSync] Sent hand data - Left: {packet.hasLeftHand}, Right: {packet.hasRightHand}");
+                string role = m_IsTeacher ? "Teacher" : "Student";
+                Debug.Log($"[HandJointDataSync] {role} sent hand data - Left: {packet.hasLeftHand}, Right: {packet.hasRightHand}");
             }
         }
 
@@ -502,7 +507,11 @@ namespace VRHands.CoEmb
         public void ReadHandData(Unity.Collections.DataStreamReader stream)
         {
             if (!m_SystemInitialized)
+            {
+                if (m_EnableDebugLogging && Time.frameCount % 120 == 0) // Log every 2 seconds
+                    Debug.LogWarning("[HandJointDataSync] Cannot read data - system not initialized");
                 return;
+            }
 
             try
             {
@@ -510,9 +519,10 @@ namespace VRHands.CoEmb
                 m_LastReceivedPacket = HandDataSerializer.ReadHandPacket(ref reader);
                 m_HasReceivedData = true;
 
-                if (m_EnableDebugLogging && Time.frameCount % 60 == 0) // Log every 60 frames
+                if (m_EnableDebugLogging && Time.frameCount % 120 == 0) // Log every 2 seconds
                 {
-                    Debug.Log($"[HandJointDataSync] Received hand data - Left: {m_LastReceivedPacket.hasLeftHand}, Right: {m_LastReceivedPacket.hasRightHand}");
+                    string role = m_IsTeacher ? "Teacher" : "Student";
+                    Debug.Log($"[HandJointDataSync] {role} received hand data - Left: {m_LastReceivedPacket.hasLeftHand}, Right: {m_LastReceivedPacket.hasRightHand}");
                 }
             }
             catch (System.Exception e)
@@ -537,8 +547,8 @@ namespace VRHands.CoEmb
                     m_RightHandBlender.blendFactor = blendFactor;
             }
 
-            // Apply received data to foreign hands (for students)
-            if (!m_IsTeacher && m_HasReceivedData)
+            // Apply received data to foreign hands (for both teachers and students)
+            if (m_HasReceivedData)
             {
                 if (m_LastReceivedPacket.hasLeftHand)
                 {
