@@ -1,6 +1,4 @@
 using UnityEngine;
-
-
 using TMPro;
 using Unity.Collections;
 using System.Net.Sockets;
@@ -8,6 +6,7 @@ using System.Threading.Tasks;
 using System.Text;
 using UnityEngine.UI;
 using Unity.Networking.Transport;
+using VRHands.CoEmb;
 
 public class ClientBehaviour : MonoBehaviour
 {
@@ -15,7 +14,7 @@ public class ClientBehaviour : MonoBehaviour
     NetworkConnection m_Connection;
     UdpClient m_UdpClient;
 
-    DataSync m_DataSync;
+    HandJointDataSync m_HandDataSync;
     TMP_Text m_StatusText;
     TMP_InputField m_IPMask;
     string m_ServerMessage;
@@ -26,14 +25,17 @@ public class ClientBehaviour : MonoBehaviour
     bool m_ListeningForBroadcast = false;
     bool m_ConnectionAvailable = false;
 
-    public void Initialize(TMP_Text text, DataSync sync, string message, ushort broadcastPort, ushort serverPort, TMP_InputField ipMask, Button ConnectButton)
+    public void Initialize(TMP_Text text, HandJointDataSync handDataSync, string message, ushort broadcastPort, ushort serverPort, TMP_InputField ipMask, Button ConnectButton)
     {
         m_StatusText = text;
-        m_DataSync = sync;
+        m_HandDataSync = handDataSync;
         m_ServerMessage = message;
         m_BroadcastPort = broadcastPort;
         m_ServerPort = serverPort;
         m_IPMask = ipMask;
+
+        // Set as student mode
+        m_HandDataSync.SetStudent();
 
         m_Driver = NetworkDriver.Create();
 
@@ -67,7 +69,7 @@ public class ClientBehaviour : MonoBehaviour
             }
             else if (cmd == NetworkEvent.Type.Data)
             {
-                m_DataSync.ReadData(stream);
+                m_HandDataSync.ReadHandData(stream);
             }
             else if (cmd == NetworkEvent.Type.Disconnect)
             {

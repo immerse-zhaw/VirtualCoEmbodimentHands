@@ -1,5 +1,4 @@
 using UnityEngine;
-
 using TMPro;
 using Unity.Collections;
 using System.Net.Sockets;
@@ -7,6 +6,7 @@ using System.Net;
 using System.Text;
 using System.Linq;
 using Unity.Networking.Transport;
+using VRHands.CoEmb;
 
 public class ServerBehaviour : MonoBehaviour
 {
@@ -14,21 +14,24 @@ public class ServerBehaviour : MonoBehaviour
     NativeList<NetworkConnection> m_Connections;
     UdpClient m_UdpClient;
 
-    DataSync m_DataSync;
+    HandJointDataSync m_HandDataSync;
     TMP_Text m_StatusText;
     TMP_Text m_ServerAddressText;
     string m_ServerMessage;
     ushort m_BroadcastPort;
     ushort m_ServerPort;
 
-    public void Initialize(TMP_Text text, DataSync sync, string message, ushort broadcastPort, ushort serverPort, TMP_Text serverAddressText)
+    public void Initialize(TMP_Text text, HandJointDataSync handDataSync, string message, ushort broadcastPort, ushort serverPort, TMP_Text serverAddressText)
     {
         m_StatusText = text;
-        m_DataSync = sync;
+        m_HandDataSync = handDataSync;
         m_ServerMessage = message;
         m_BroadcastPort = broadcastPort;
         m_ServerPort = serverPort;
         m_ServerAddressText = serverAddressText;
+
+        // Set as teacher mode
+        m_HandDataSync.SetTeacher();
 
         m_Connections = new NativeList<NetworkConnection>(25, Allocator.Persistent);
    
@@ -79,7 +82,11 @@ public class ServerBehaviour : MonoBehaviour
                 }
             }
             
-            m_DataSync.SendData(m_Driver, m_Connections[i]);
+            // Send hand data if system is ready
+            if (m_HandDataSync.IsSystemReady())
+            {
+                m_HandDataSync.SendHandData(m_Driver, m_Connections[i]);
+            }
         }
     }
 

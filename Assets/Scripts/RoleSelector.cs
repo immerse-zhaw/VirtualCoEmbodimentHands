@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using VRHands.CoEmb;
 
 public class RoleSelector : MonoBehaviour
 {
@@ -8,18 +9,18 @@ public class RoleSelector : MonoBehaviour
     [SerializeField] Button m_StudentButton;
     [SerializeField] TMP_Text m_StatusText;
     [SerializeField] TMP_Text m_ServerAddressText;
-    [SerializeField] DataSync m_DataSync;
+    [SerializeField] HandJointDataSync m_HandDataSync;
     [SerializeField] Slider m_RatioSlider;
     [SerializeField] TMP_InputField m_IPMask;
     [SerializeField] Button m_ConnectButton;
     
-    [Header("Controller Visuals")]
-    [SerializeField] GameObject m_LocalLeftController;
-    [SerializeField] GameObject m_LocalRightController;
-    [SerializeField] GameObject m_BlendLeftController;
-    [SerializeField] GameObject m_BlendRightController;
-    [SerializeField] GameObject m_ForeignLeftController;
-    [SerializeField] GameObject m_ForeignRightController;
+    [Header("Hand Visuals")]
+    [SerializeField] GameObject m_LocalLeftHand;
+    [SerializeField] GameObject m_LocalRightHand;
+    [SerializeField] GameObject m_BlendedLeftHand;
+    [SerializeField] GameObject m_BlendedRightHand;
+    [SerializeField] GameObject m_ForeignLeftHand;
+    [SerializeField] GameObject m_ForeignRightHand;
     [SerializeField] string m_ServerMessage = "SERVER_IP";
     [SerializeField] ushort m_BroadcastPort = 8888;
     [SerializeField] ushort m_ServerPort = 7777;
@@ -37,18 +38,18 @@ public class RoleSelector : MonoBehaviour
         m_RatioSlider.gameObject.SetActive(true);
         m_RatioSlider.interactable = true;
         
-        m_DataSync.SetStudent();
+        m_HandDataSync.SetStudent();
         
-        // Student sees: BLEND (averaged) + FOREIGN (teacher's hands)
-        if (m_LocalLeftController != null) m_LocalLeftController.SetActive(false);
-        if (m_LocalRightController != null) m_LocalRightController.SetActive(false);
-        if (m_BlendLeftController != null) m_BlendLeftController.SetActive(true);
-        if (m_BlendRightController != null) m_BlendRightController.SetActive(true);
-        if (m_ForeignLeftController != null) m_ForeignLeftController.SetActive(true);
-        if (m_ForeignRightController != null) m_ForeignRightController.SetActive(true);
+        // Student sees: BLENDED (averaged) + FOREIGN (teacher's hands)
+        if (m_LocalLeftHand != null) m_LocalLeftHand.SetActive(false);
+        if (m_LocalRightHand != null) m_LocalRightHand.SetActive(false);
+        if (m_BlendedLeftHand != null) m_BlendedLeftHand.SetActive(true);
+        if (m_BlendedRightHand != null) m_BlendedRightHand.SetActive(true);
+        if (m_ForeignLeftHand != null) m_ForeignLeftHand.SetActive(true);
+        if (m_ForeignRightHand != null) m_ForeignRightHand.SetActive(true);
 
         var client = gameObject.AddComponent<ClientBehaviour>();
-        client.Initialize(m_StatusText, m_DataSync, m_ServerMessage, m_BroadcastPort, m_ServerPort, m_IPMask, m_ConnectButton);
+        client.Initialize(m_StatusText, m_HandDataSync, m_ServerMessage, m_BroadcastPort, m_ServerPort, m_IPMask, m_ConnectButton);
     }
 
     private void StartTeacher()
@@ -57,17 +58,17 @@ public class RoleSelector : MonoBehaviour
         m_StudentButton.gameObject.SetActive(false);
         m_ServerAddressText.gameObject.SetActive(true);
         
-        m_DataSync.SetTeacher();
+        m_HandDataSync.SetTeacher();
 
         // Teacher sees: LOCAL (their natural hands) only
-        if (m_LocalLeftController != null) m_LocalLeftController.SetActive(true);
-        if (m_LocalRightController != null) m_LocalRightController.SetActive(true);
-        if (m_BlendLeftController != null) m_BlendLeftController.SetActive(false);
-        if (m_BlendRightController != null) m_BlendRightController.SetActive(false);
-        if (m_ForeignLeftController != null) m_ForeignLeftController.SetActive(false);
-        if (m_ForeignRightController != null) m_ForeignRightController.SetActive(false);
+        if (m_LocalLeftHand != null) m_LocalLeftHand.SetActive(true);
+        if (m_LocalRightHand != null) m_LocalRightHand.SetActive(true);
+        if (m_BlendedLeftHand != null) m_BlendedLeftHand.SetActive(false);
+        if (m_BlendedRightHand != null) m_BlendedRightHand.SetActive(false);
+        if (m_ForeignLeftHand != null) m_ForeignLeftHand.SetActive(false);
+        if (m_ForeignRightHand != null) m_ForeignRightHand.SetActive(false);
 
         var server = gameObject.AddComponent<ServerBehaviour>();
-        server.Initialize(m_StatusText, m_DataSync, m_ServerMessage, m_BroadcastPort, m_ServerPort, m_ServerAddressText);
+        server.Initialize(m_StatusText, m_HandDataSync, m_ServerMessage, m_BroadcastPort, m_ServerPort, m_ServerAddressText);
     }
 }
