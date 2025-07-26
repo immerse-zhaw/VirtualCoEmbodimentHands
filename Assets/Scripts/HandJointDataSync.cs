@@ -574,6 +574,22 @@ namespace VRHands.CoEmb
                    $"HasReceivedData: {m_HasReceivedData}";
         }
 
+        /// <summary>
+        /// Get hand object references for external components (like RoleSelector)
+        /// </summary>
+        public (GameObject local, GameObject foreign, GameObject blended) GetLeftHandObjects()
+        {
+            return (m_LocalLeftHandObject, m_ForeignLeftHandObject, m_BlendedLeftHandObject);
+        }
+
+        /// <summary>
+        /// Get hand object references for external components (like RoleSelector)
+        /// </summary>
+        public (GameObject local, GameObject foreign, GameObject blended) GetRightHandObjects()
+        {
+            return (m_LocalRightHandObject, m_ForeignRightHandObject, m_BlendedRightHandObject);
+        }
+
         #region Editor Utilities
 #if UNITY_EDITOR
         [ContextMenu("Log System Status")]
