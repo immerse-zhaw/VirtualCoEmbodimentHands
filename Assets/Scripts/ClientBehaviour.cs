@@ -70,7 +70,7 @@ public class ClientBehaviour : MonoBehaviour
             }
             else if (cmd == NetworkEvent.Type.Data)
             {
-                m_DataSync.ReadData(stream);
+                m_HandDataSync.ReadHandData(stream);
             }
             else if (cmd == NetworkEvent.Type.Disconnect)
             {
