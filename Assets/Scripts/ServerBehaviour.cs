@@ -23,6 +23,8 @@ public class ServerBehaviour : MonoBehaviour
 
     public void Initialize(TMP_Text text, HandJointDataSync handDataSync, string message, ushort broadcastPort, ushort serverPort, TMP_Text serverAddressText)
     {
+        Debug.Log($"[ServerBehaviour] Initializing with BroadcastPort={broadcastPort}, ServerPort={serverPort}");
+        
         m_StatusText = text;
         m_HandDataSync = handDataSync;
         m_ServerMessage = message;

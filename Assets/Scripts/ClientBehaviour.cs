@@ -27,6 +27,8 @@ public class ClientBehaviour : MonoBehaviour
 
     public void Initialize(TMP_Text text, HandJointDataSync handDataSync, string message, ushort broadcastPort, ushort serverPort, TMP_InputField ipMask, Button ConnectButton)
     {
+        Debug.Log($"[ClientBehaviour] Initializing with BroadcastPort={broadcastPort}, ServerPort={serverPort}");
+        
         m_StatusText = text;
         m_HandDataSync = handDataSync;
         m_ServerMessage = message;
