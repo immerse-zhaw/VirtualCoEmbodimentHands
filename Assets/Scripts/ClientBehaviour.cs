@@ -64,15 +64,17 @@ public class ClientBehaviour : MonoBehaviour
         {
             if (cmd == NetworkEvent.Type.Connect)
             {
+                Debug.Log("[ClientBehaviour] Successfully connected to server!");
                 m_StatusText.text = "[Student] Connected to teacher.";
-                m_UdpClient?.Close(); 
+                m_UdpClient?.Close();
             }
             else if (cmd == NetworkEvent.Type.Data)
             {
-                m_HandDataSync.ReadHandData(stream);
+                m_DataSync.ReadData(stream);
             }
             else if (cmd == NetworkEvent.Type.Disconnect)
             {
+                Debug.Log("[ClientBehaviour] Disconnected from server");
                 m_StatusText.text = "[Student] Disconnected from teacher.";
                 m_Connection = default;
                 
@@ -93,14 +95,18 @@ public class ClientBehaviour : MonoBehaviour
 
     void Connect()
     {
+        Debug.Log($"[ClientBehaviour] Attempting to connect to {m_ServerIP}:{m_ServerPort}");
+        
         var endpoint = NetworkEndpoint.Parse(m_ServerIP, m_ServerPort);
         if (!endpoint.IsValid)
         {
+            Debug.LogError($"[ClientBehaviour] Invalid endpoint: {m_ServerIP}:{m_ServerPort}");
             m_StatusText.text = "[Student] Error: Invalid IP address.";
             return;
         }
 
         m_Connection = m_Driver.Connect(endpoint);
+        Debug.Log($"[ClientBehaviour] Connection initiated to {endpoint}");
 
         m_StatusText.text = "[Student] Connecting to teacher at " + m_ServerIP + ":" + m_ServerPort;
     }
@@ -112,22 +118,60 @@ public class ClientBehaviour : MonoBehaviour
             return;
         }
 
+        Debug.Log($"[ClientBehaviour] Starting to listen for broadcasts on port {m_BroadcastPort}");
         m_StatusText.text = "[Student] Waiting for teacher ...";
         m_UdpClient?.Close();
-        m_UdpClient = new UdpClient(m_BroadcastPort);
-        m_UdpClient.EnableBroadcast = true;
+        
+        try
+        {
+            m_UdpClient = new UdpClient(m_BroadcastPort);
+            m_UdpClient.EnableBroadcast = true;
+            
+            // Set socket options to help with broadcast reception
+            m_UdpClient.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            
+            Debug.Log($"[ClientBehaviour] UDP client created and listening on port {m_BroadcastPort}");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"[ClientBehaviour] Failed to create UDP client: {e.Message}");
+            m_StatusText.text = "[Student] Error: Cannot listen for broadcasts. Check firewall settings.";
+            return;
+        }
 
         Task.Run(async () =>
         {
-            string message = string.Empty;
-            while (message != m_ServerMessage)
+            try
             {
-                UdpReceiveResult result = await m_UdpClient.ReceiveAsync();
-                message = Encoding.ASCII.GetString(result.Buffer);
-                m_ServerIP = result.RemoteEndPoint.Address.ToString();
+                string message = string.Empty;
+                while (message != m_ServerMessage && !string.IsNullOrEmpty(m_ServerMessage))
+                {
+                    Debug.Log("[ClientBehaviour] Waiting for broadcast message...");
+                    UdpReceiveResult result = await m_UdpClient.ReceiveAsync();
+                    message = Encoding.ASCII.GetString(result.Buffer);
+                    m_ServerIP = result.RemoteEndPoint.Address.ToString();
+                    
+                    Debug.Log($"[ClientBehaviour] Received broadcast: '{message}' from {m_ServerIP}");
+                    
+                    if (message == m_ServerMessage)
+                    {
+                        Debug.Log($"[ClientBehaviour] Found teacher server at {m_ServerIP}");
+                        break;
+                    }
+                }
+                m_ConnectionAvailable = true;
+                m_ListeningForBroadcast = false;
             }
-            m_ConnectionAvailable = true;
-            m_ListeningForBroadcast = false;
+            catch (System.ObjectDisposedException)
+            {
+                Debug.Log("[ClientBehaviour] UDP client was disposed - stopping broadcast listening");
+                m_ListeningForBroadcast = false;
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"[ClientBehaviour] Broadcast listening failed: {e.Message}");
+                m_ListeningForBroadcast = false;
+            }
         });
 
         m_ListeningForBroadcast = true;
