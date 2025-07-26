@@ -46,12 +46,39 @@ public class EnhancedServerBehaviour : MonoBehaviour
    
         m_Driver = NetworkDriver.Create();
         var endpoint = NetworkEndpoint.AnyIpv4.WithPort(m_ServerPort);
-        if (m_Driver.Bind(endpoint) != 0)
+        
+        int bindResult = m_Driver.Bind(endpoint);
+        if (bindResult != 0)
         {
-            m_StatusText.text = "[Teacher] Error: Server failed to bind to port " + m_ServerPort;
+            Debug.LogError($"[EnhancedServerBehaviour] Failed to bind to port {m_ServerPort}. Error code: {bindResult}");
+            m_StatusText.text = $"[Teacher] Error: Port {m_ServerPort} is already in use or blocked. Try a different port.";
+            
+            // Try alternative ports
+            for (ushort altPort = (ushort)(m_ServerPort + 1); altPort <= m_ServerPort + 10; altPort++)
+            {
+                var altEndpoint = NetworkEndpoint.AnyIpv4.WithPort(altPort);
+                if (m_Driver.Bind(altEndpoint) == 0)
+                {
+                    m_ServerPort = altPort;
+                    Debug.Log($"[EnhancedServerBehaviour] Successfully bound to alternative port {altPort}");
+                    m_StatusText.text = $"[Teacher] Using alternative port {altPort}";
+                    break;
+                }
+            }
+            
+            if (bindResult != 0)
+            {
+                m_StatusText.text = "[Teacher] Error: No available ports found. Check firewall settings.";
+                return;
+            }
+        }
+        
+        if (m_Driver.Listen() != 0)
+        {
+            Debug.LogError("[EnhancedServerBehaviour] Failed to start listening");
+            m_StatusText.text = "[Teacher] Error: Failed to start server listening";
             return;
         }
-        m_Driver.Listen();
         
         string ip = Dns.GetHostAddresses(Dns.GetHostName()).First(ip => ip.AddressFamily == AddressFamily.InterNetwork).ToString();
         m_ServerAddressText.text = "Server: " + ip + ":" + m_ServerPort;

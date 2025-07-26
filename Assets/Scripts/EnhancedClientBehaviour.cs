@@ -84,11 +84,28 @@ public class EnhancedClientBehaviour : MonoBehaviour
         }
         else
         {
-            // Check for connection timeout
-            if (Time.time - m_ConnectionStartTime > m_ConnectionTimeout)
+            // Check connection state and provide detailed feedback
+            if (m_Connection.GetState(m_Driver) == NetworkConnection.State.Connecting)
             {
-                Debug.LogWarning($"[EnhancedClientBehaviour] Connection timeout after {m_ConnectionTimeout} seconds");
-                m_StatusText.text = "[Student] Connection timeout. Retrying...";
+                float elapsed = Time.time - m_ConnectionStartTime;
+                if (elapsed > m_ConnectionTimeout)
+                {
+                    Debug.LogWarning($"[EnhancedClientBehaviour] Connection timeout after {m_ConnectionTimeout} seconds. State: {m_Connection.GetState(m_Driver)}");
+                    m_StatusText.text = "[Student] Connection timeout. Check firewall and network settings.";
+                    m_Connection = default;
+                    ListenForBroadcast();
+                    return;
+                }
+                else
+                {
+                    // Update status with elapsed time
+                    m_StatusText.text = $"[Student] Connecting... ({elapsed:F1}s)";
+                }
+            }
+            else if (m_Connection.GetState(m_Driver) == NetworkConnection.State.Disconnected)
+            {
+                Debug.LogWarning($"[EnhancedClientBehaviour] Connection failed - state is Disconnected");
+                m_StatusText.text = "[Student] Connection failed. Retrying...";
                 m_Connection = default;
                 ListenForBroadcast();
                 return;
@@ -100,6 +117,7 @@ public class EnhancedClientBehaviour : MonoBehaviour
         {
             if (cmd == NetworkEvent.Type.Connect)
             {
+                Debug.Log("[EnhancedClientBehaviour] Successfully connected to teacher!");
                 m_StatusText.text = "[Student] Connected to teacher.";
                 m_UdpClient?.Close(); 
             }
@@ -110,6 +128,7 @@ public class EnhancedClientBehaviour : MonoBehaviour
             }
             else if (cmd == NetworkEvent.Type.Disconnect)
             {
+                Debug.LogWarning("[EnhancedClientBehaviour] Disconnected from teacher");
                 m_StatusText.text = "[Student] Disconnected from teacher.";
                 m_Connection = default;
                 
