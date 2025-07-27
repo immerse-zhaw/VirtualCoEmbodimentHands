@@ -109,13 +109,21 @@ public class ServerBehaviour : MonoBehaviour
             if (m_HandDataSync.IsSystemReady() && m_Connections[i].IsCreated)
             {
                 // Additional validation: check connection state
-                if (m_Driver.GetConnectionState(m_Connections[i]) == Unity.Networking.Transport.NetworkConnection.State.Connected)
+                var connectionState = m_Driver.GetConnectionState(m_Connections[i]);
+                if (connectionState == Unity.Networking.Transport.NetworkConnection.State.Connected)
                 {
                     m_HandDataSync.SendHandData(m_Driver, m_Connections[i]);
                 }
                 else if (Time.frameCount % 120 == 0) // Log every 2 seconds
                 {
-                    Debug.LogWarning($"[ServerBehaviour] Connection {i} exists but not in Connected state, skipping data send");
+                    Debug.LogWarning($"[ServerBehaviour] Connection {i} exists but in state: {connectionState}, skipping data send");
+                    
+                    // Clean up disconnected connections
+                    if (connectionState == Unity.Networking.Transport.NetworkConnection.State.Disconnected)
+                    {
+                        Debug.Log($"[ServerBehaviour] Cleaning up disconnected connection {i}");
+                        m_Connections[i] = default;
+                    }
                 }
             }
         }

@@ -87,16 +87,25 @@ public class ClientBehaviour : MonoBehaviour
         }
         
         // Send student's hand data to teacher if connected and system is ready
-        if (m_Connection.IsCreated && m_Connection.IsCreated && m_HandDataSync.IsSystemReady())
+        if (m_Connection.IsCreated && m_HandDataSync.IsSystemReady())
         {
             // Additional validation: check if connection is still valid
-            if (m_Driver.GetConnectionState(m_Connection) == Unity.Networking.Transport.NetworkConnection.State.Connected)
+            var connectionState = m_Driver.GetConnectionState(m_Connection);
+            if (connectionState == Unity.Networking.Transport.NetworkConnection.State.Connected)
             {
                 m_HandDataSync.SendHandData(m_Driver, m_Connection);
             }
             else if (Time.frameCount % 120 == 0) // Log every 2 seconds
             {
-                Debug.LogWarning("[ClientBehaviour] Connection exists but not in Connected state, skipping data send");
+                Debug.LogWarning($"[ClientBehaviour] Connection exists but in state: {connectionState}, skipping data send");
+                
+                // If connection is disconnected, try to reconnect
+                if (connectionState == Unity.Networking.Transport.NetworkConnection.State.Disconnected)
+                {
+                    Debug.Log("[ClientBehaviour] Connection disconnected, attempting to reconnect...");
+                    m_Connection = default;
+                    ListenForBroadcast();
+                }
             }
         }
     }
