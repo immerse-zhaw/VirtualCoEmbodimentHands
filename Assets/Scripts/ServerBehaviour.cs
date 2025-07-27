@@ -105,10 +105,18 @@ public class ServerBehaviour : MonoBehaviour
                 }
             }
             
-            // Send hand data if system is ready
-            if (m_HandDataSync.IsSystemReady())
+            // Send hand data if system is ready and connection is valid
+            if (m_HandDataSync.IsSystemReady() && m_Connections[i].IsCreated)
             {
-                m_HandDataSync.SendHandData(m_Driver, m_Connections[i]);
+                // Additional validation: check connection state
+                if (m_Driver.GetConnectionState(m_Connections[i]) == Unity.Networking.Transport.NetworkConnection.State.Connected)
+                {
+                    m_HandDataSync.SendHandData(m_Driver, m_Connections[i]);
+                }
+                else if (Time.frameCount % 120 == 0) // Log every 2 seconds
+                {
+                    Debug.LogWarning($"[ServerBehaviour] Connection {i} exists but not in Connected state, skipping data send");
+                }
             }
         }
     }

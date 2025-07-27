@@ -87,9 +87,17 @@ public class ClientBehaviour : MonoBehaviour
         }
         
         // Send student's hand data to teacher if connected and system is ready
-        if (m_Connection.IsCreated && m_HandDataSync.IsSystemReady())
+        if (m_Connection.IsCreated && m_Connection.IsCreated && m_HandDataSync.IsSystemReady())
         {
-            m_HandDataSync.SendHandData(m_Driver, m_Connection);
+            // Additional validation: check if connection is still valid
+            if (m_Driver.GetConnectionState(m_Connection) == Unity.Networking.Transport.NetworkConnection.State.Connected)
+            {
+                m_HandDataSync.SendHandData(m_Driver, m_Connection);
+            }
+            else if (Time.frameCount % 120 == 0) // Log every 2 seconds
+            {
+                Debug.LogWarning("[ClientBehaviour] Connection exists but not in Connected state, skipping data send");
+            }
         }
     }
 

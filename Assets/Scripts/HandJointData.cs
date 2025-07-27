@@ -202,18 +202,33 @@ namespace VRHands.CoEmb
         /// </summary>
         public static void WriteHandPacket(ref DataStreamWriter writer, HandNetworkPacket packet)
         {
-            writer.WriteFloat(packet.timestamp);
-            writer.WriteByte((byte)(packet.hasLeftHand ? 1 : 0));
-            writer.WriteByte((byte)(packet.hasRightHand ? 1 : 0));
-            
-            if (packet.hasLeftHand)
+            // Safety check: ensure writer is valid
+            if (!writer.IsCreated)
             {
-                WriteHandData(ref writer, packet.leftHand);
+                Debug.LogError("[HandDataSerializer] Attempted to write to invalid DataStreamWriter");
+                return;
             }
             
-            if (packet.hasRightHand)
+            try
             {
-                WriteHandData(ref writer, packet.rightHand);
+                writer.WriteFloat(packet.timestamp);
+                writer.WriteByte((byte)(packet.hasLeftHand ? 1 : 0));
+                writer.WriteByte((byte)(packet.hasRightHand ? 1 : 0));
+                
+                if (packet.hasLeftHand)
+                {
+                    WriteHandData(ref writer, packet.leftHand);
+                }
+                
+                if (packet.hasRightHand)
+                {
+                    WriteHandData(ref writer, packet.rightHand);
+                }
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"[HandDataSerializer] Error writing packet: {e.Message}");
+                throw; // Re-throw so calling code can handle it
             }
         }
         

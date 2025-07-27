@@ -489,10 +489,35 @@ namespace VRHands.CoEmb
                 packet.SetRightHand(rightHandData);
             }
 
-            // Send packet
-            driver.BeginSend(connection, out var writer);
-            HandDataSerializer.WriteHandPacket(ref writer, packet);
-            driver.EndSend(writer);
+            // Send packet - CRITICAL: Check BeginSend result before writing
+            if (driver.BeginSend(connection, out var writer) == 0)
+            {
+                try
+                {
+                    HandDataSerializer.WriteHandPacket(ref writer, packet);
+                    var result = driver.EndSend(writer);
+                    
+                    if (result != 0 && m_EnableDebugLogging)
+                    {
+                        Debug.LogWarning($"[HandJointDataSync] Failed to send data, result: {result}");
+                    }
+                }
+                catch (System.Exception e)
+                {
+                    Debug.LogError($"[HandJointDataSync] Error writing packet: {e.Message}");
+                    // Try to end send even if writing failed
+                    try { driver.EndSend(writer); } catch { }
+                    return;
+                }
+            }
+            else
+            {
+                if (m_EnableDebugLogging && Time.frameCount % 120 == 0)
+                {
+                    Debug.LogWarning("[HandJointDataSync] Failed to begin send - connection may not be ready");
+                }
+                return;
+            }
 
             if (m_EnableDebugLogging && Time.frameCount % 120 == 0) // Log every 2 seconds
             {
