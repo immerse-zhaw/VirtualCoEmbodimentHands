@@ -11004,6 +11004,10 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
       propertyPath: m_RatioSlider
       value: 
       objectReference: {fileID: 1763833396}
@@ -16303,7 +16307,7 @@ PrefabInstance:
       objectReference: {fileID: 1913980127}
     - target: {fileID: 7306273748364725543, guid: 5dd74c25af286bc4bb70217aaef6bad9, type: 3}
       propertyPath: m_Enabled
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7306273748364725543, guid: 5dd74c25af286bc4bb70217aaef6bad9, type: 3}
       propertyPath: m_DataSync
@@ -16318,9 +16322,17 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1763833396}
     - target: {fileID: 7306273748364725543, guid: 5dd74c25af286bc4bb70217aaef6bad9, type: 3}
+      propertyPath: m_HandDataSync
+      value: 
+      objectReference: {fileID: 1827681734}
+    - target: {fileID: 7306273748364725543, guid: 5dd74c25af286bc4bb70217aaef6bad9, type: 3}
       propertyPath: m_ConnectButton
       value: 
       objectReference: {fileID: 240228291}
+    - target: {fileID: 7306273748364725543, guid: 5dd74c25af286bc4bb70217aaef6bad9, type: 3}
+      propertyPath: m_ServerMessage
+      value: unityserver
+      objectReference: {fileID: 0}
     - target: {fileID: 7306273748364725543, guid: 5dd74c25af286bc4bb70217aaef6bad9, type: 3}
       propertyPath: m_StudentButton
       value: 
@@ -18562,7 +18574,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 1160199008}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1381860845}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d0328f59241e74f90b955bda32a341c6, type: 3}
   m_Name: 

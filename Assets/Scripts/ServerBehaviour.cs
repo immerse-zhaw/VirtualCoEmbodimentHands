@@ -105,8 +105,8 @@ public class ServerBehaviour : MonoBehaviour
                 }
             }
             
-            // Send hand data if system is ready
-            if (m_HandDataSync.IsSystemReady())
+            // Send hand data if system is ready and connection is valid
+            if (m_Connections[i].IsCreated && m_Connections[i].GetState(m_Driver) == NetworkConnection.State.Connected && m_HandDataSync.IsSystemReady())
             {
                 m_HandDataSync.SendHandData(m_Driver, m_Connections[i]);
             }

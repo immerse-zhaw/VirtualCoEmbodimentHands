@@ -87,7 +87,7 @@ public class ClientBehaviour : MonoBehaviour
         }
         
         // Send student's hand data to teacher if connected and system is ready
-        if (m_Connection.IsCreated && m_HandDataSync.IsSystemReady())
+        if (m_Connection.IsCreated && m_Connection.GetState(m_Driver) == NetworkConnection.State.Connected && m_HandDataSync.IsSystemReady())
         {
             m_HandDataSync.SendHandData(m_Driver, m_Connection);
         }

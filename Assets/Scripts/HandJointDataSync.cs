@@ -65,10 +65,24 @@ namespace VRHands.CoEmb
         void Start()
         {
             // Initialize camera reference
-            m_CameraTransform = Camera.main?.transform;
-            if (m_CameraTransform == null)
+            if (m_CameraOffset == null)
             {
-                Debug.LogError("[HandJointDataSync] Camera.main not found! Hand data will not be properly transformed.");
+                m_CameraTransform = Camera.main?.transform;
+                if (m_CameraTransform != null)
+                {
+                    m_CameraOffset = m_CameraTransform;
+                    Debug.LogWarning("[HandJointDataSync] Camera Offset not assigned, using Camera.main as fallback");
+                }
+                else
+                {
+                    Debug.LogError("[HandJointDataSync] No Camera Offset assigned and Camera.main not found! Hand data will not work properly.");
+                }
+            }
+            else
+            {
+                m_CameraTransform = m_CameraOffset;
+                if (m_EnableDebugLogging)
+                    Debug.Log($"[HandJointDataSync] Using assigned Camera Offset: {m_CameraOffset.name}");
             }
             
             InitializeSystem();
@@ -428,8 +442,33 @@ namespace VRHands.CoEmb
         /// </summary>
         private void ApplyHandData(HandData handData, Dictionary<XRHandJointID, Transform> jointDict)
         {
-            if (!handData.isTracked || jointDict.Count == 0)
+            if (!handData.isTracked)
+            {
+                if (m_EnableDebugLogging && Time.frameCount % 120 == 0)
+                    Debug.LogWarning("[HandJointDataSync] Cannot apply hand data - hand not tracked");
                 return;
+            }
+            
+            if (jointDict.Count == 0)
+            {
+                if (m_EnableDebugLogging && Time.frameCount % 120 == 0)
+                    Debug.LogWarning("[HandJointDataSync] Cannot apply hand data - joint dictionary is empty");
+                return;
+            }
+            
+            if (m_CameraOffset == null)
+            {
+                if (m_EnableDebugLogging && Time.frameCount % 120 == 0)
+                    Debug.LogError("[HandJointDataSync] Cannot apply hand data - Camera Offset is null! Please assign it in the inspector.");
+                return;
+            }
+
+            if (m_EnableDebugLogging && Time.frameCount % 120 == 0)
+            {
+                Debug.Log($"[HandJointDataSync] Applying hand data with {handData.joints.Length} joints to {jointDict.Count} foreign joints");
+            }
+
+            int appliedJoints = 0;
 
             // Apply wrist transform
             if (jointDict.TryGetValue(XRHandJointID.Wrist, out Transform wristTransform) && wristTransform != null)
@@ -439,6 +478,12 @@ namespace VRHands.CoEmb
                 
                 wristTransform.position = worldWristPos;
                 wristTransform.rotation = worldWristRot;
+                appliedJoints++;
+                
+                if (m_EnableDebugLogging && Time.frameCount % 120 == 0)
+                {
+                    Debug.Log($"[HandJointDataSync] Applied wrist transform: pos={worldWristPos}, rot={worldWristRot}");
+                }
             }
 
             // Apply all other joint transforms
@@ -457,7 +502,13 @@ namespace VRHands.CoEmb
                     
                     jointTransform.position = worldJointPos;
                     jointTransform.rotation = worldJointRot;
+                    appliedJoints++;
                 }
+            }
+            
+            if (m_EnableDebugLogging && Time.frameCount % 120 == 0)
+            {
+                Debug.Log($"[HandJointDataSync] Successfully applied {appliedJoints} joint transforms");
             }
         }
 
@@ -490,9 +541,24 @@ namespace VRHands.CoEmb
             }
 
             // Send packet
-            driver.BeginSend(connection, out var writer);
-            HandDataSerializer.WriteHandPacket(ref writer, packet);
-            driver.EndSend(writer);
+            if (driver.BeginSend(connection, out var writer) == 0)
+            {
+                HandDataSerializer.WriteHandPacket(ref writer, packet);
+                var result = driver.EndSend(writer);
+                
+                if (result != 0 && m_EnableDebugLogging)
+                {
+                    Debug.LogWarning($"[HandJointDataSync] Failed to send data, result: {result}");
+                }
+            }
+            else
+            {
+                if (m_EnableDebugLogging && Time.frameCount % 120 == 0)
+                {
+                    Debug.LogWarning("[HandJointDataSync] Failed to begin send - connection may not be ready");
+                }
+                return;
+            }
 
             if (m_EnableDebugLogging && Time.frameCount % 120 == 0) // Log every 2 seconds
             {
@@ -581,7 +647,8 @@ namespace VRHands.CoEmb
                    $"LocalRight: {m_LocalRightJoints.Count} joints, " +
                    $"ForeignLeft: {m_ForeignLeftJoints.Count} joints, " +
                    $"ForeignRight: {m_ForeignRightJoints.Count} joints, " +
-                   $"HasReceivedData: {m_HasReceivedData}";
+                   $"HasReceivedData: {m_HasReceivedData}, " +
+                   $"CameraOffset: {(m_CameraOffset != null ? m_CameraOffset.name : "NULL")}";
         }
 
         /// <summary>
@@ -622,6 +689,30 @@ namespace VRHands.CoEmb
 
             Debug.Log($"[HandJointDataSync] Left hand: {leftData.joints.Length} joints, tracked: {leftData.isTracked}");
             Debug.Log($"[HandJointDataSync] Right hand: {rightData.joints.Length} joints, tracked: {rightData.isTracked}");
+        }
+        
+        [ContextMenu("Test Foreign Hand Application")]
+        private void TestForeignHandApplication()
+        {
+            if (!m_HasReceivedData)
+            {
+                Debug.LogWarning("[HandJointDataSync] No received data to test");
+                return;
+            }
+            
+            Debug.Log("[HandJointDataSync] Testing foreign hand data application...");
+            
+            if (m_LastReceivedPacket.hasLeftHand)
+            {
+                Debug.Log($"[HandJointDataSync] Applying left hand data with {m_LastReceivedPacket.leftHand.joints.Length} joints to {m_ForeignLeftJoints.Count} foreign joints");
+                ApplyHandData(m_LastReceivedPacket.leftHand, m_ForeignLeftJoints);
+            }
+            
+            if (m_LastReceivedPacket.hasRightHand)
+            {
+                Debug.Log($"[HandJointDataSync] Applying right hand data with {m_LastReceivedPacket.rightHand.joints.Length} joints to {m_ForeignRightJoints.Count} foreign joints");
+                ApplyHandData(m_LastReceivedPacket.rightHand, m_ForeignRightJoints);
+            }
         }
 #endif
         #endregion
