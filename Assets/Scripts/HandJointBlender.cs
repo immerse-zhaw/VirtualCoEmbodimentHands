@@ -31,7 +31,7 @@ namespace VRHands.CoEmb
 
         [SerializeField]
         [Tooltip("Whether to freeze the foreign hand at its initial position")]
-        private bool m_FreezeForeignHand = true;
+        private bool m_FreezeForeignHand = false;
 
         [SerializeField]
         [Tooltip("Whether to enable joint-level blending")]

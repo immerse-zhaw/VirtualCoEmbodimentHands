@@ -2463,9 +2463,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c905be788dc4ca14287709edfced365b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  m_LegacyDataSync: {fileID: 1827681732}
-  m_HandJointDataSync: {fileID: 1827681734}
-  m_UseHandJointSync: 1
 --- !u!1 &231584486
 GameObject:
   m_ObjectHideFlags: 0
@@ -7664,7 +7661,18 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3668419813079340950, guid: 5dd74c25af286bc4bb70217aaef6bad9, type: 3}
   m_PrefabInstance: {fileID: 1628778771}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &666673113
+--- !u!114 &666673114 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7306273748364725543, guid: 5dd74c25af286bc4bb70217aaef6bad9, type: 3}
+  m_PrefabInstance: {fileID: 1628778771}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 666673110}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b91908d24a33f4b91b639fc912c090db, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &666673115
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -7673,25 +7681,13 @@ MonoBehaviour:
   m_GameObject: {fileID: 666673110}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 59e91dedf4d7a8e47a6b9ba27beef9d0, type: 3}
+  m_Script: {fileID: 11500000, guid: b341d36dee754e84ea1212ba3930286b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  m_ServerBehaviour: {fileID: 1810609849}
-  m_ClientBehaviour: {fileID: 230199970}
-  m_LegacyDataSync: {fileID: 1827681732}
   m_HandJointDataSync: {fileID: 1827681734}
-  m_StatusText: {fileID: 218687553}
-  m_ServerAddressText: {fileID: 637017947}
-  m_IPMask: {fileID: 1913980127}
-  m_TeacherButton: {fileID: 1548372114}
-  m_StudentButton: {fileID: 830684022}
-  m_ConnectButton: {fileID: 240228291}
-  m_UseHandJointSyncToggle: {fileID: 1487679309}
-  m_ServerMessage: SERVER IP
-  m_BroadcastPort: 8888
-  m_ServerPort: 7777
-  m_UseHandJointSync: 1
-  m_EnableDebugLogging: 1
+  m_RoleSelector: {fileID: 666673114}
+  m_BlendFactorSlider: {fileID: 1763833396}
+  m_AutoFindComponents: 1
 --- !u!1 &668681807
 GameObject:
   m_ObjectHideFlags: 0
@@ -11002,6 +10998,10 @@ PrefabInstance:
     - target: {fileID: 4403678393852351259, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
       propertyPath: m_IsActive
       value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
+      propertyPath: m_Enabled
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7991570490071379145, guid: ea1f6632ff960c540a602cca48315b55, type: 3}
       propertyPath: m_RatioSlider
@@ -16303,7 +16303,7 @@ PrefabInstance:
       objectReference: {fileID: 1913980127}
     - target: {fileID: 7306273748364725543, guid: 5dd74c25af286bc4bb70217aaef6bad9, type: 3}
       propertyPath: m_Enabled
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7306273748364725543, guid: 5dd74c25af286bc4bb70217aaef6bad9, type: 3}
       propertyPath: m_DataSync
@@ -16317,6 +16317,10 @@ PrefabInstance:
       propertyPath: m_RatioSlider
       value: 
       objectReference: {fileID: 1763833396}
+    - target: {fileID: 7306273748364725543, guid: 5dd74c25af286bc4bb70217aaef6bad9, type: 3}
+      propertyPath: m_HandDataSync
+      value: 
+      objectReference: {fileID: 1827681734}
     - target: {fileID: 7306273748364725543, guid: 5dd74c25af286bc4bb70217aaef6bad9, type: 3}
       propertyPath: m_ConnectButton
       value: 
@@ -16393,7 +16397,7 @@ PrefabInstance:
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 8866315516609794513, guid: 5dd74c25af286bc4bb70217aaef6bad9, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 666673113}
+      addedObject: {fileID: 666673115}
   m_SourcePrefab: {fileID: 100100000, guid: 5dd74c25af286bc4bb70217aaef6bad9, type: 3}
 --- !u!1 &1632574893
 GameObject:
@@ -18231,6 +18235,55 @@ Transform:
   - {fileID: 2054304900}
   m_Father: {fileID: 1341454009}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1803540526
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1803540527}
+  - component: {fileID: 1803540528}
+  m_Layer: 0
+  m_Name: NetworkDiagnostic
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1803540527
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1803540526}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.39983678, y: 1.8850297, z: -7.1242294}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1803540528
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1803540526}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d317973aa8c3d4aaaa08b1698c9eeaf7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_AutoDetectComponents: 1
+  m_ServerBehaviour: {fileID: 0}
+  m_ClientBehaviour: {fileID: 0}
+  m_ContinuousDiagnostics: 0
+  m_DiagnosticsInterval: 3
 --- !u!1 &1810609847
 GameObject:
   m_ObjectHideFlags: 0
@@ -18275,9 +18328,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7b9e80201d570df4eae4546acdfa92f8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  m_LegacyDataSync: {fileID: 1827681732}
-  m_HandJointDataSync: {fileID: 1827681734}
-  m_UseHandJointSync: 1
 --- !u!1 &1810894624
 GameObject:
   m_ObjectHideFlags: 0
@@ -18562,7 +18612,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 1160199008}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1381860845}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d0328f59241e74f90b955bda32a341c6, type: 3}
   m_Name: 
@@ -21891,3 +21941,4 @@ SceneRoots:
   - {fileID: 119439467}
   - {fileID: 2056409556}
   - {fileID: 1951174219}
+  - {fileID: 1803540527}
