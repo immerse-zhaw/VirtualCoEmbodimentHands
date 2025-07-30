@@ -809,6 +809,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_HeightAdjustmentSlider: {fileID: 869916932}
+  m_HeightAdjustmentRange: 0.2
   m_BlendFactor: 0.5
   m_FreezeForeignHand: 1
   m_EnableJointBlending: 1
@@ -5393,6 +5394,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_HeightAdjustmentSlider: {fileID: 869916932}
+  m_HeightAdjustmentRange: 0.2
   m_BlendFactor: 0.5
   m_FreezeForeignHand: 1
   m_EnableJointBlending: 1

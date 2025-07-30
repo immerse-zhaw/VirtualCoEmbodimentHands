@@ -13,13 +13,18 @@ namespace VRHands.CoEmb
     /// BLENDING MODES:
     /// - Rotation-Only Blending (default): Blends wrist position/rotation for hand placement, 
     ///   then only rotations for finger joints. This preserves hand structure and prevents deformation.
-    /// - Legacy Position+Rotation Blending: Blends both position and rotation for all joints.
     ///   Can cause hand deformation when hands are in different orientations.
     /// </summary>
     public class RuntimeHandJointBlender : MonoBehaviour
     {
+        [Header("Height Adjustment")]
         [SerializeField]
+        [Tooltip("Slider to control foreign hand height offset")]
         private Slider m_HeightAdjustmentSlider;
+
+        [SerializeField]
+        [Tooltip("Height adjustment range in meters")]
+        private float m_HeightAdjustmentRange = 0.10f;
 
         [Header("Blending Settings")]
         [SerializeField]
@@ -70,6 +75,9 @@ namespace VRHands.CoEmb
         private Dictionary<XRHandJointID, Transform> m_LocalJointTransforms = new Dictionary<XRHandJointID, Transform>();
         private Dictionary<XRHandJointID, Transform> m_ForeignJointTransforms = new Dictionary<XRHandJointID, Transform>();
         private Dictionary<XRHandJointID, Transform> m_BlendedJointTransforms = new Dictionary<XRHandJointID, Transform>();
+
+        // Storage for original foreign hand joint poses (before height adjustment)
+        private Dictionary<XRHandJointID, Vector3> m_ForeignHandOriginalPositions = new Dictionary<XRHandJointID, Vector3>();
 
         // System state
         private bool m_SystemInitialized = false;
@@ -140,11 +148,15 @@ namespace VRHands.CoEmb
             if (m_EnableDebugLogging)
                 Debug.Log("[RuntimeHandJointBlender] Starting system initialization...");
 
+            // Initialize height adjustment slider
             if (m_HeightAdjustmentSlider != null)
             {
-                m_HeightAdjustmentSlider.minValue = -0.2f;
-                m_HeightAdjustmentSlider.maxValue = 0.2f;
+                m_HeightAdjustmentSlider.minValue = -m_HeightAdjustmentRange;
+                m_HeightAdjustmentSlider.maxValue = m_HeightAdjustmentRange;
                 m_HeightAdjustmentSlider.value = 0f;
+                
+                // Add listener to make height adjustment more responsive
+                m_HeightAdjustmentSlider.onValueChanged.AddListener(OnHeightAdjustmentChanged);
             }
 
             // Wait for hand objects to be fully set up
@@ -283,8 +295,9 @@ namespace VRHands.CoEmb
                 Debug.Log("[RuntimeHandJointBlender] Initializing foreign hand poses...");
 
             m_ForeignHandInitialPoses.Clear();
+            m_ForeignHandOriginalPositions.Clear();
 
-            // Capture initial poses
+            // Capture initial poses and original positions for height adjustment
             foreach (var kvp in m_ForeignJointTransforms)
             {
                 var jointID = kvp.Key;
@@ -293,6 +306,7 @@ namespace VRHands.CoEmb
                 if (transform != null)
                 {
                     m_ForeignHandInitialPoses[jointID] = new Pose(transform.position, transform.rotation);
+                    m_ForeignHandOriginalPositions[jointID] = transform.position;
                 }
             }
 
@@ -302,15 +316,65 @@ namespace VRHands.CoEmb
                 Debug.Log($"[RuntimeHandJointBlender] Initialized {m_ForeignHandInitialPoses.Count} foreign hand joint poses");
         }
 
+        /// <summary>
+        /// Called when height adjustment slider value changes
+        /// </summary>
+        private void OnHeightAdjustmentChanged(float value)
+        {
+            if (m_SystemInitialized && m_ForeignHandInitialized)
+            {
+                ApplyHeightAdjustment();
+            }
+        }
+
+        /// <summary>
+        /// Apply height adjustment to foreign hand transforms
+        /// </summary>
+        private void ApplyHeightAdjustment()
+        {
+            if (m_HeightAdjustmentSlider == null || m_ForeignJointTransforms.Count == 0 || m_ForeignHandOriginalPositions.Count == 0)
+                return;
+
+            float heightAdjustment = m_HeightAdjustmentSlider.value;
+
+            foreach (var kvp in m_ForeignJointTransforms)
+            {
+                var jointID = kvp.Key;
+                var transform = kvp.Value;
+
+                if (transform != null && m_ForeignHandOriginalPositions.TryGetValue(jointID, out Vector3 originalPosition))
+                {
+                    // Apply height adjustment as a vertical offset
+                    Vector3 adjustedPosition = originalPosition + new Vector3(0, heightAdjustment, 0);
+                    transform.position = adjustedPosition;
+                    
+                    // Update the original position for this frame so subsequent calls work correctly
+                    if (Mathf.Abs(heightAdjustment) < 0.001f) // Only update if slider is near zero
+                    {
+                        m_ForeignHandOriginalPositions[jointID] = originalPosition;
+                    }
+                }
+            }
+        }
+
         void Update()
         {
             if (!m_SystemInitialized || !m_EnableJointBlending)
                 return;
 
-            // Perform joint blending
+            // Perform joint blending (height adjustment is now handled by slider callback)
             if (m_ForeignHandInitialized)
             {
                 BlendJointTransforms();
+            }
+        }
+
+        void OnDestroy()
+        {
+            // Clean up slider listener
+            if (m_HeightAdjustmentSlider != null)
+            {
+                m_HeightAdjustmentSlider.onValueChanged.RemoveListener(OnHeightAdjustmentChanged);
             }
         }
 
@@ -319,36 +383,8 @@ namespace VRHands.CoEmb
         /// </summary>
         private void BlendJointTransforms()
         {
-            // Freeze foreign hand if enabled (this will lock it to initial position)
-            if (m_FreezeForeignHand)
-            {
-                FreezeForeignHandTransforms();
-            }
-
-            // Blend transforms for the blended hand (using current foreign positions)
+            // Remove freeze functionality - just blend transforms for the blended hand
             BlendTransformsForBlendedHand();
-        }
-
-        /// <summary>
-        /// Freeze foreign hand transforms at their initial positions
-        /// </summary>
-        private void FreezeForeignHandTransforms()
-        {
-            // Only freeze if we have initial poses captured
-            if (m_ForeignHandInitialPoses.Count == 0)
-                return;
-
-            foreach (var kvp in m_ForeignHandInitialPoses)
-            {
-                var jointID = kvp.Key;
-                var initialPose = kvp.Value;
-
-                if (m_ForeignJointTransforms.TryGetValue(jointID, out Transform foreignTransform) && foreignTransform != null)
-                {
-                    foreignTransform.position = initialPose.position;
-                    foreignTransform.rotation = initialPose.rotation;
-                }
-            }
         }
 
         /// <summary>
@@ -363,16 +399,11 @@ namespace VRHands.CoEmb
                 BlendWristTransform();
                 BlendJointRotations();
             }
-            else
-            {
-                // Legacy approach: Blend both position and rotation for all joints
-                // This can cause hand deformation when hands are in different orientations
-                BlendTransformsLegacy();
-            }
         }
 
         /// <summary>
         /// Blend the wrist transform which controls overall hand position and orientation
+        /// Uses more stable blending to prevent hand jitter
         /// </summary>
         private void BlendWristTransform()
         {
@@ -408,8 +439,9 @@ namespace VRHands.CoEmb
             // Blend wrist position and rotation (this controls overall hand placement)
             if (hasLocalWrist && hasForeignWrist)
             {
+                // Use smooth interpolation for position and slerp for rotation
                 Vector3 blendedPosition = Vector3.Lerp(localPosition, foreignPosition, m_BlendFactor);
-                Quaternion blendedRotation = Quaternion.Lerp(localRotation, foreignRotation, m_BlendFactor);
+                Quaternion blendedRotation = Quaternion.Slerp(localRotation, foreignRotation, m_BlendFactor);
 
                 blendedWrist.position = blendedPosition;
                 blendedWrist.rotation = blendedRotation;
@@ -428,6 +460,7 @@ namespace VRHands.CoEmb
 
         /// <summary>
         /// Blend rotations for all non-wrist joints to preserve hand structure
+        /// Uses local rotations to prevent unnatural finger poses
         /// </summary>
         private void BlendJointRotations()
         {
@@ -440,103 +473,55 @@ namespace VRHands.CoEmb
                 if (jointID == XRHandJointID.Wrist || blendedTransform == null)
                     continue;
 
-                // Get local joint rotation
+                // Get local joint rotations (relative to parent)
                 Quaternion localRotation = Quaternion.identity;
                 bool hasLocalTransform = false;
 
                 if (m_LocalJointTransforms.TryGetValue(jointID, out Transform localTransform) && localTransform != null)
                 {
-                    localRotation = localTransform.rotation;
+                    // Use local rotation relative to parent for better finger pose preservation
+                    localRotation = localTransform.localRotation;
                     hasLocalTransform = true;
                 }
 
-                // Get foreign joint CURRENT rotation (not initial pose)
+                // Get foreign joint local rotation (relative to parent)
                 Quaternion foreignRotation = Quaternion.identity;
                 bool hasForeignTransform = false;
 
                 if (m_ForeignJointTransforms.TryGetValue(jointID, out Transform foreignTransform) && foreignTransform != null)
                 {
-                    foreignRotation = foreignTransform.rotation;
+                    // Use local rotation relative to parent for better finger pose preservation
+                    foreignRotation = foreignTransform.localRotation;
                     hasForeignTransform = true;
                 }
 
-                // ONLY blend rotations for non-wrist joints - positions are driven by parent hierarchy
+                // Blend LOCAL rotations to preserve natural finger poses
                 if (hasLocalTransform && hasForeignTransform)
                 {
-                    Quaternion blendedRotation = Quaternion.Lerp(localRotation, foreignRotation, m_BlendFactor);
-                    blendedTransform.rotation = blendedRotation;
-                    // Position is NOT set - it should be driven by the transform hierarchy
+                    // Use Slerp for smooth rotation blending
+                    Quaternion blendedRotation = Quaternion.Slerp(localRotation, foreignRotation, m_BlendFactor);
+                    blendedTransform.localRotation = blendedRotation;
                 }
                 else if (hasLocalTransform)
                 {
-                    blendedTransform.rotation = localRotation;
+                    blendedTransform.localRotation = localRotation;
                 }
                 else if (hasForeignTransform)
                 {
-                    blendedTransform.rotation = foreignRotation;
+                    blendedTransform.localRotation = foreignRotation;
                 }
             }
         }
 
+
         /// <summary>
-        /// Legacy blending method that blends both position and rotation for all joints
-        /// Can cause hand deformation when hands are in different orientations
+        /// Reset height adjustment to zero
         /// </summary>
-        private void BlendTransformsLegacy()
+        public void ResetHeightAdjustment()
         {
-            foreach (var kvp in m_BlendedJointTransforms)
+            if (m_HeightAdjustmentSlider != null)
             {
-                var jointID = kvp.Key;
-                var blendedTransform = kvp.Value;
-
-                if (blendedTransform == null)
-                    continue;
-
-                // Get local hand transform
-                Vector3 localPosition = Vector3.zero;
-                Quaternion localRotation = Quaternion.identity;
-                bool hasLocalTransform = false;
-
-                if (m_LocalJointTransforms.TryGetValue(jointID, out Transform localTransform) && localTransform != null)
-                {
-                    localPosition = localTransform.position;
-                    localRotation = localTransform.rotation;
-                    hasLocalTransform = true;
-                }
-
-                // Get foreign hand CURRENT transform (not initial pose)
-                Vector3 foreignPosition = Vector3.zero;
-                Quaternion foreignRotation = Quaternion.identity;
-                bool hasForeignTransform = false;
-
-                if (m_ForeignJointTransforms.TryGetValue(jointID, out Transform foreignTransform) && foreignTransform != null)
-                {
-                    foreignPosition = foreignTransform.position;
-                    foreignRotation = foreignTransform.rotation;
-                    hasForeignTransform = true;
-                }
-
-                // Blend positions and rotations using CURRENT foreign transform
-                if (hasLocalTransform && hasForeignTransform)
-                {
-                    Vector3 blendedPosition = Vector3.Lerp(localPosition, foreignPosition, m_BlendFactor);
-                    Quaternion blendedRotation = Quaternion.Lerp(localRotation, foreignRotation, m_BlendFactor);
-
-                    blendedTransform.position = blendedPosition;
-                    blendedTransform.rotation = blendedRotation;
-                }
-                else if (hasLocalTransform)
-                {
-                    // Fall back to local transform if foreign is not available
-                    blendedTransform.position = localPosition;
-                    blendedTransform.rotation = localRotation;
-                }
-                else if (hasForeignTransform)
-                {
-                    // Fall back to foreign transform if local is not available
-                    blendedTransform.position = foreignPosition;
-                    blendedTransform.rotation = foreignRotation;
-                }
+                m_HeightAdjustmentSlider.value = 0f;
             }
         }
 
@@ -599,7 +584,7 @@ namespace VRHands.CoEmb
             if (!m_SystemInitialized || jointData == null)
                 return;
 
-            // Apply the received joint data to foreign hand transforms
+            // Apply the received joint data to foreign hand transforms and store original positions
             foreach (var kvp in jointData)
             {
                 var jointID = kvp.Key;
@@ -607,17 +592,17 @@ namespace VRHands.CoEmb
 
                 if (m_ForeignJointTransforms.TryGetValue(jointID, out Transform foreignTransform) && foreignTransform != null)
                 {
+                    // Store original position BEFORE applying height adjustment
+                    m_ForeignHandOriginalPositions[jointID] = position;
+                    
+                    // Set the transform data
                     foreignTransform.position = position;
                     foreignTransform.rotation = rotation;
                 }
-                // Adjust height if slider is set
-                if (m_HeightAdjustmentSlider != null)
-                {
-                    float heightAdjustment = m_HeightAdjustmentSlider.value;
-                    foreignTransform.position += new Vector3(0, heightAdjustment, 0);
-                }
-
             }
+
+            // Apply height adjustment after setting data
+            ApplyHeightAdjustment();
 
             // Update initial poses if not yet initialized
             if (!m_ForeignHandInitialized)
@@ -693,6 +678,12 @@ namespace VRHands.CoEmb
 
         #region Editor Utilities
 #if UNITY_EDITOR
+        [ContextMenu("Reset Height Adjustment")]
+        private void ResetHeightAdjustmentEditor()
+        {
+            ResetHeightAdjustment();
+        }
+
         [ContextMenu("Reset Foreign Hand")]
         private void ResetForeignHandEditor()
         {
