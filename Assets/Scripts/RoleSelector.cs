@@ -164,8 +164,8 @@ public class RoleSelector : MonoBehaviour
         m_HandDataSync.SetStudent();
         
         // Student sees: BLENDED (averaged) + FOREIGN (teacher's hands)
-        if (m_LocalLeftHand != null) m_LocalLeftHand.SetActive(false);
-        if (m_LocalRightHand != null) m_LocalRightHand.SetActive(false);
+        if (m_LocalLeftHand != null) m_LocalLeftHand.SetActive(true);
+        if (m_LocalRightHand != null) m_LocalRightHand.SetActive(true);
         if (m_BlendedLeftHand != null) m_BlendedLeftHand.SetActive(true);
         if (m_BlendedRightHand != null) m_BlendedRightHand.SetActive(true);
         if (m_ForeignLeftHand != null) m_ForeignLeftHand.SetActive(true);

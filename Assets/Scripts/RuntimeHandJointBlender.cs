@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR.Hands;
+using UnityEngine.UI;
 
 namespace VRHands.CoEmb
 {
@@ -17,6 +18,9 @@ namespace VRHands.CoEmb
     /// </summary>
     public class RuntimeHandJointBlender : MonoBehaviour
     {
+        [SerializeField]
+        private Slider m_HeightAdjustmentSlider;
+
         [Header("Blending Settings")]
         [SerializeField]
         [Tooltip("Blend factor between local (0) and foreign (1) hands")]
@@ -135,6 +139,13 @@ namespace VRHands.CoEmb
         {
             if (m_EnableDebugLogging)
                 Debug.Log("[RuntimeHandJointBlender] Starting system initialization...");
+
+            if (m_HeightAdjustmentSlider != null)
+            {
+                m_HeightAdjustmentSlider.minValue = -0.2f;
+                m_HeightAdjustmentSlider.maxValue = 0.2f;
+                m_HeightAdjustmentSlider.value = 0f;
+            }
 
             // Wait for hand objects to be fully set up
             yield return new WaitForSeconds(0.5f);
@@ -599,6 +610,13 @@ namespace VRHands.CoEmb
                     foreignTransform.position = position;
                     foreignTransform.rotation = rotation;
                 }
+                // Adjust height if slider is set
+                if (m_HeightAdjustmentSlider != null)
+                {
+                    float heightAdjustment = m_HeightAdjustmentSlider.value;
+                    foreignTransform.position += new Vector3(0, heightAdjustment, 0);
+                }
+
             }
 
             // Update initial poses if not yet initialized

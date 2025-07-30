@@ -462,7 +462,7 @@ namespace VRHands.CoEmb
         }
 
         /// <summary>
-        /// Send hand data over network
+        /// Send hand data over network - sends separate packets for each hand to avoid size issues
         /// </summary>
         public void SendHandData(NetworkDriver driver, NetworkConnection connection)
         {
@@ -473,61 +473,94 @@ namespace VRHands.CoEmb
                 return;
             }
 
-            var packet = new HandNetworkPacket(Time.time);
+            bool leftSent = false;
+            bool rightSent = false;
 
-            // Extract left hand data
+            // Send left hand data in separate packet
             if (m_LocalLeftJoints.Count > 0)
             {
                 var leftHandData = ExtractHandData(m_LocalLeftJoints, Handedness.Left);
-                packet.SetLeftHand(leftHandData);
+                var leftPacket = new HandNetworkPacket(Time.time);
+                leftPacket.SetLeftHand(leftHandData);
+
+                if (driver.BeginSend(connection, out var leftWriter) == 0)
+                {
+                    try
+                    {
+                        HandDataSerializer.WriteHandPacket(ref leftWriter, leftPacket);
+                        var leftResult = driver.EndSend(leftWriter);
+                        
+                        if (leftResult != 0 && m_EnableDebugLogging)
+                        {
+                            Debug.LogWarning($"[HandJointDataSync] Failed to send left hand data, result: {leftResult}");
+                        }
+                        else
+                        {
+                            leftSent = true;
+                        }
+                    }
+                    catch (System.Exception e)
+                    {
+                        Debug.LogError($"[HandJointDataSync] Error writing left hand packet: {e.Message}");
+                        try { driver.EndSend(leftWriter); } catch { }
+                    }
+                }
+                else
+                {
+                    if (m_EnableDebugLogging && Time.frameCount % 120 == 0)
+                    {
+                        Debug.LogWarning("[HandJointDataSync] Failed to begin send for left hand - connection may not be ready");
+                    }
+                }
             }
 
-            // Extract right hand data
+            // Send right hand data in separate packet
             if (m_LocalRightJoints.Count > 0)
             {
                 var rightHandData = ExtractHandData(m_LocalRightJoints, Handedness.Right);
-                packet.SetRightHand(rightHandData);
-            }
+                var rightPacket = new HandNetworkPacket(Time.time);
+                rightPacket.SetRightHand(rightHandData);
 
-            // Send packet - CRITICAL: Check BeginSend result before writing
-            if (driver.BeginSend(connection, out var writer) == 0)
-            {
-                try
+                if (driver.BeginSend(connection, out var rightWriter) == 0)
                 {
-                    HandDataSerializer.WriteHandPacket(ref writer, packet);
-                    var result = driver.EndSend(writer);
-                    
-                    if (result != 0 && m_EnableDebugLogging)
+                    try
                     {
-                        Debug.LogWarning($"[HandJointDataSync] Failed to send data, result: {result}");
+                        HandDataSerializer.WriteHandPacket(ref rightWriter, rightPacket);
+                        var rightResult = driver.EndSend(rightWriter);
+                        
+                        if (rightResult != 0 && m_EnableDebugLogging)
+                        {
+                            Debug.LogWarning($"[HandJointDataSync] Failed to send right hand data, result: {rightResult}");
+                        }
+                        else
+                        {
+                            rightSent = true;
+                        }
+                    }
+                    catch (System.Exception e)
+                    {
+                        Debug.LogError($"[HandJointDataSync] Error writing right hand packet: {e.Message}");
+                        try { driver.EndSend(rightWriter); } catch { }
                     }
                 }
-                catch (System.Exception e)
+                else
                 {
-                    Debug.LogError($"[HandJointDataSync] Error writing packet: {e.Message}");
-                    // Try to end send even if writing failed
-                    try { driver.EndSend(writer); } catch { }
-                    return;
+                    if (m_EnableDebugLogging && Time.frameCount % 120 == 0)
+                    {
+                        Debug.LogWarning("[HandJointDataSync] Failed to begin send for right hand - connection may not be ready");
+                    }
                 }
-            }
-            else
-            {
-                if (m_EnableDebugLogging && Time.frameCount % 120 == 0)
-                {
-                    Debug.LogWarning("[HandJointDataSync] Failed to begin send - connection may not be ready");
-                }
-                return;
             }
 
             if (m_EnableDebugLogging && Time.frameCount % 120 == 0) // Log every 2 seconds
             {
                 string role = m_IsTeacher ? "Teacher" : "Student";
-                Debug.Log($"[HandJointDataSync] {role} sent hand data - Left: {packet.hasLeftHand}, Right: {packet.hasRightHand}");
+                Debug.Log($"[HandJointDataSync] {role} sent hand data - Left: {leftSent}, Right: {rightSent}");
             }
         }
 
         /// <summary>
-        /// Read hand data from network
+        /// Read hand data from network - handles separate packets for each hand
         /// </summary>
         public void ReadHandData(Unity.Collections.DataStreamReader stream)
         {
@@ -541,13 +574,36 @@ namespace VRHands.CoEmb
             try
             {
                 var reader = stream;
-                m_LastReceivedPacket = HandDataSerializer.ReadHandPacket(ref reader);
-                m_HasReceivedData = true;
+                var receivedPacket = HandDataSerializer.ReadHandPacket(ref reader);
+                
+                // If this is the first packet or we don't have previous data, initialize
+                if (!m_HasReceivedData)
+                {
+                    m_LastReceivedPacket = receivedPacket;
+                    m_HasReceivedData = true;
+                }
+                else
+                {
+                    // Merge data from separate packets
+                    if (receivedPacket.hasLeftHand)
+                    {
+                        m_LastReceivedPacket.SetLeftHand(receivedPacket.leftHand);
+                    }
+                    if (receivedPacket.hasRightHand)
+                    {
+                        m_LastReceivedPacket.SetRightHand(receivedPacket.rightHand);
+                    }
+                    // Update timestamp to most recent
+                    m_LastReceivedPacket.timestamp = receivedPacket.timestamp;
+                }
 
                 if (m_EnableDebugLogging && Time.frameCount % 120 == 0) // Log every 2 seconds
                 {
                     string role = m_IsTeacher ? "Teacher" : "Student";
-                    Debug.Log($"[HandJointDataSync] {role} received hand data - Left: {m_LastReceivedPacket.hasLeftHand}, Right: {m_LastReceivedPacket.hasRightHand}");
+                    string handInfo = receivedPacket.hasLeftHand && receivedPacket.hasRightHand ? "Both" :
+                                     receivedPacket.hasLeftHand ? "Left" :
+                                     receivedPacket.hasRightHand ? "Right" : "None";
+                    Debug.Log($"[HandJointDataSync] {role} received {handInfo} hand data");
                 }
             }
             catch (System.Exception e)
