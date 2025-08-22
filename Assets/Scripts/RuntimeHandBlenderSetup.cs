@@ -61,7 +61,6 @@ namespace VRHands.CoEmb
         private bool m_EnableDebugLogging = true;
 
         // Component references
-        private HandBlender m_HandBlender;
         private RuntimeHandJointBlender m_RuntimeHandJointBlender;
 
         // Hand GameObject references
@@ -83,7 +82,6 @@ namespace VRHands.CoEmb
         {
             // Update name patterns based on handedness
             UpdateHandNamePatterns();
-            
             if (m_AutoSetup)
             {
                 StartCoroutine(SearchAndSetupHands());
@@ -272,9 +270,6 @@ namespace VRHands.CoEmb
                 return;
             }
 
-            // Setup HandBlender component
-            SetupHandBlender();
-
             // Setup RuntimeHandJointBlender component
             SetupRuntimeHandJointBlender();
 
@@ -283,22 +278,6 @@ namespace VRHands.CoEmb
 
             if (m_EnableDebugLogging)
                 Debug.Log("[RuntimeHandBlenderSetup] Hand blending system setup complete!");
-        }
-
-        /// <summary>
-        /// Setup the HandBlender component
-        /// </summary>
-        private void SetupHandBlender()
-        {
-            m_HandBlender = GetComponent<HandBlender>();
-            if (m_HandBlender == null)
-            {
-                m_HandBlender = gameObject.AddComponent<HandBlender>();
-            }
-
-            // Configure HandBlender settings
-            m_HandBlender.blendFactor = m_BlendFactor;
-            m_HandBlender.enableBlending = m_EnableBlending;
         }
 
         /// <summary>
@@ -378,9 +357,6 @@ namespace VRHands.CoEmb
         /// </summary>
         private void ApplyBlendFactor(float factor)
         {
-            if (m_HandBlender != null)
-                m_HandBlender.blendFactor = factor;
-            
             if (m_RuntimeHandJointBlender != null)
                 m_RuntimeHandJointBlender.blendFactor = factor;
             
@@ -393,9 +369,6 @@ namespace VRHands.CoEmb
         /// </summary>
         private void ApplyBlendingEnabled(bool enabled)
         {
-            if (m_HandBlender != null)
-                m_HandBlender.enableBlending = enabled;
-            
             if (m_RuntimeHandJointBlender != null)
                 m_RuntimeHandJointBlender.enableJointBlending = enabled;
             
@@ -500,9 +473,6 @@ namespace VRHands.CoEmb
         /// </summary>
         public void ResetForeignHand()
         {
-            if (m_HandBlender != null)
-                m_HandBlender.ResetForeignHandInitialization();
-            
             if (m_RuntimeHandJointBlender != null)
                 m_RuntimeHandJointBlender.ResetForeignHandInitialization();
         }
@@ -618,13 +588,7 @@ namespace VRHands.CoEmb
                     Debug.Log($"  Actual Foreign Hand Freeze State: {actualFreezeState}");
                 }
             }
-            
-            if (m_HandBlender != null)
-            {
-                Debug.Log($"  HandBlender: Active={m_HandBlender.enabled}, BlendFactor={m_HandBlender.blendFactor}");
-                Debug.Log($"  Hand Blending Enabled: {m_HandBlender.enableBlending}");
-            }
-            
+                        
             // Check XRHandTrackingEvents and XRHandSkeletonDriver configurations
             if (m_LocalHandObject != null)
             {

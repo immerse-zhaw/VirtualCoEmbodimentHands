@@ -49,6 +49,9 @@ public class ClientBehaviour : MonoBehaviour
 
     void Update()
     {
+        if (!m_Driver.IsCreated)
+            return;
+
         m_Driver.ScheduleUpdate().Complete();
 
         if (!m_Connection.IsCreated)

@@ -1,5 +1,93 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1706279756178690872
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4453234096064614210}
+  - component: {fileID: 1558483314336557198}
+  m_Layer: 0
+  m_Name: Client
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4453234096064614210
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1706279756178690872}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3668419813079340950}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1558483314336557198
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1706279756178690872}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6fee446ba477540179c5ada09a6c82c7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!1 &7384132772476914416
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3368621362902237449}
+  - component: {fileID: 1003164571042281115}
+  m_Layer: 0
+  m_Name: Server
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3368621362902237449
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7384132772476914416}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3668419813079340950}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1003164571042281115
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7384132772476914416}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e125e4b202c44338b1b37c577bdd9bf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1 &8866315516609794513
 GameObject:
   m_ObjectHideFlags: 0
@@ -10,6 +98,7 @@ GameObject:
   m_Component:
   - component: {fileID: 3668419813079340950}
   - component: {fileID: 7306273748364725543}
+  - component: {fileID: 6647424454270948216}
   m_Layer: 0
   m_Name: NetworkManager
   m_TagString: Untagged
@@ -26,10 +115,12 @@ Transform:
   m_GameObject: {fileID: 8866315516609794513}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: -4.2184, y: 0, z: -1.24214}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 4453234096064614210}
+  - {fileID: 3368621362902237449}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &7306273748364725543
@@ -48,12 +139,32 @@ MonoBehaviour:
   m_StudentButton: {fileID: 0}
   m_StatusText: {fileID: 0}
   m_ServerAddressText: {fileID: 0}
-  m_DataSync: {fileID: 0}
+  m_HandDataSync: {fileID: 0}
   m_RatioSlider: {fileID: 0}
   m_IPMask: {fileID: 0}
   m_ConnectButton: {fileID: 0}
-  m_NativeCursor: {fileID: 0}
-  m_ForeignCursor: {fileID: 0}
+  m_LocalLeftHand: {fileID: 0}
+  m_LocalRightHand: {fileID: 0}
+  m_BlendedLeftHand: {fileID: 0}
+  m_BlendedRightHand: {fileID: 0}
+  m_ForeignLeftHand: {fileID: 0}
+  m_ForeignRightHand: {fileID: 0}
   m_ServerMessage: SERVER IP
   m_BroadcastPort: 8888
   m_ServerPort: 7777
+--- !u!114 &6647424454270948216
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8866315516609794513}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b341d36dee754e84ea1212ba3930286b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_HandJointDataSync: {fileID: 0}
+  m_RoleSelector: {fileID: 7306273748364725543}
+  m_BlendFactorSlider: {fileID: 0}
+  m_AutoFindComponents: 1

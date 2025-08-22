@@ -66,6 +66,9 @@ public class ServerBehaviour : MonoBehaviour
 
     void Update()
     {
+
+        if (!m_Driver.IsCreated)
+            return;
         m_Driver.ScheduleUpdate().Complete();
 
         for (int i = 0; i < m_Connections.Length; i++)

@@ -9,7 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3917985149702019610}
-  - component: {fileID: 7991570490071379145}
+  - component: {fileID: 7357376553405764518}
   m_Layer: 0
   m_Name: Data Sync
   m_TagString: Untagged
@@ -26,13 +26,13 @@ Transform:
   m_GameObject: {fileID: 4403678393852351259}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: -4.2184, y: 0, z: -1.24214}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &7991570490071379145
+--- !u!114 &7357376553405764518
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -41,9 +41,19 @@ MonoBehaviour:
   m_GameObject: {fileID: 4403678393852351259}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d0328f59241e74f90b955bda32a341c6, type: 3}
+  m_Script: {fileID: 11500000, guid: 85432391d6f6d4b4c84ea95f83b0d4f7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  m_NativeCursor: {fileID: 0}
-  m_ForeignCursor: {fileID: 0}
-  m_RatioSlider: {fileID: 0}
+  m_AutoFindHandObjects: 1
+  m_LocalLeftHandObject: {fileID: 0}
+  m_LocalRightHandObject: {fileID: 0}
+  m_ForeignLeftHandObject: {fileID: 0}
+  m_ForeignRightHandObject: {fileID: 0}
+  m_BlendedLeftHandObject: {fileID: 0}
+  m_BlendedRightHandObject: {fileID: 0}
+  m_LeftHandBlender: {fileID: 0}
+  m_RightHandBlender: {fileID: 0}
+  m_CameraOffset: {fileID: 0}
+  m_BlendFactorSlider: {fileID: 0}
+  m_EnableDebugLogging: 1
+  m_HandObjectSearchInterval: 1
