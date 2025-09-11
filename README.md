@@ -1,6 +1,6 @@
 # Virtual Co-Embodiment (Hand Tracking)
 
-Virtual Co-Embodiment (Hand Tracking) is a Unity project that enables a teacher and one or more students to connect and interact with shared hand models in real time using Oculus Quest hand tracking.
+Collaborative hand tracking in Unity for Oculus Quest. Teachers and students interact with co-embodied hand models in real time, enhancing immersive group activities.
 
 ## Overview
 
