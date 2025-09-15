@@ -18,3 +18,5 @@ A slider controls the contribution of the student and teacher to the blended han
 - Low-latency networked hand synchronization.
 - Visual differentiation of local, remote, and blended hands.
 - Runtime controls for blending and hand visibility.
+
+Tags: HMD, Android
